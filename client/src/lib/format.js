@@ -1,4 +1,4 @@
-// Small display helpers for the Library: playtime text and completion percentage.
+// Small display helpers: playtime, completion percentage, achievement rarity and dates.
 
 export function formatPlaytime(minutes) {
   if (minutes === 0) return 'Never played';
@@ -10,4 +10,16 @@ export function formatPlaytime(minutes) {
 export function completionPercent(unlocked, total) {
   if (total === 0) return 0;
   return Math.floor((unlocked / total) * 100);
+}
+
+// Rarity line for an achievement: what share of all players unlocked it (null = Steam did not say).
+export function formatRarity(globalPct) {
+  if (globalPct === null) return 'Rarity unknown';
+  if (globalPct < 0.1) return 'Under 0.1% of players'; // toFixed(1) would show a misleading "0.0%"
+  return `${globalPct.toFixed(1)}% of players`;
+}
+
+// The viewer's local date, e.g. "3/14/2025".
+export function formatDate(iso) {
+  return new Date(iso).toLocaleDateString();
 }

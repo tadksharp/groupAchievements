@@ -81,6 +81,10 @@ The Library page (`/library`) lists every owned game as a card: icon, playtime, 
 
 Steam users get two buttons. **Sync library** fetches the owned-games list. **Sync achievements** syncs every played game one request at a time (never-synced games first), shows "Syncing 3 of 41: Portal 2", and has a **Stop** button; each card also has its own **Sync** button. If Steam hides the games list or achievements because the profile is private, the page says to set Game details to Public in Steam privacy settings. The demo account sees a note instead of the buttons until seed data exists.
 
+### Game Detail view
+
+Each game name in the Library links to `/games/:appId`. The page shows the game's icon, playtime and completion bar, then every achievement with its icon (greyed when locked), description, a "Hidden" badge, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked" or "Locked"). Secret achievements with no description show "Hidden achievement: the description is secret." A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list; they are applied in the browser while rendering. **Sync this game** (Steam users only) syncs that one game and reloads the page. A never-synced game says so, and a game with no achievements says that. A game that is not in your library shows the server's message with a link back to the Library.
+
 ### Challenges
 
 A challenge is a named, ordered list of achievements (from any game) with a quote, a difficulty and tags, made by one user. It is private until the creator sets `isPublic`.

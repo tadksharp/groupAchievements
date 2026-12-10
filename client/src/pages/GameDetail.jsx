@@ -1,0 +1,167 @@
+// One owned game: header with progress and a Sync button, then its achievements with filter, sort and search.
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import AchievementRow from '../components/AchievementRow.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
+import { completionPercent, formatPlaytime } from '../lib/format.js';
+import { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
+import { FILTERS, SORTS, filterAndSort } from '../lib/sortAchievements.js';
+
+// The key makes React start with fresh state (filters, errors) whenever the game in the URL changes.
+export default function GameDetail() {
+  const { appId } = useParams();
+  return <GameDetailPage key={appId} appId={appId} />;
+}
+
+function GameDetailPage({ appId }) {
+  const { user, refresh } = useAuth();
+  const [data, setData] = useState(null); // { game, achievements }
+  const [loadError, setLoadError] = useState(null); // { message, notFound }
+  const [reloadCount, setReloadCount] = useState(0);
+  const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('default');
+  const [search, setSearch] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState(null); // { text, error }
+
+  // Load on mount, when the game changes, and when reloadCount changes (Try again, after a sync).
+  useEffect(() => {
+    let cancelled = false; // the page may unmount before the response arrives
+    api(`/games/${appId}`)
+      .then((result) => {
+        if (cancelled) return;
+        setData(result);
+        setLoadError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        // Refresh the session, and also show the error, so a failed refresh never leaves "Loading" forever.
+        if (err.status === 401) refresh();
+        setLoadError({ message: err.message, notFound: err.status === 404 });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [appId, reloadCount]); // refresh is only called here, never a reason to reload
+
+  async function syncGame() {
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      const result = await api(`/sync/${appId}`, { method: 'POST' });
+      if (result.isPrivate) setSyncMessage({ text: PRIVATE_ACHIEVEMENTS_MESSAGE, error: false });
+      setReloadCount((n) => n + 1);
+    } catch (err) {
+      if (err.status === 401) refresh();
+      else setSyncMessage({ text: err.message, error: true });
+    }
+    setSyncing(false);
+  }
+
+  const backLink = <Link to="/library">← Library</Link>;
+
+  if (loadError) {
+    return (
+      <section>
+        {backLink}
+        <p className="error" role="alert">{loadError.message}</p>
+        {loadError.notFound ? (
+          <Link to="/library">Back to your library</Link>
+        ) : (
+          <button type="button" onClick={() => { setLoadError(null); setReloadCount((n) => n + 1); }}>
+            Try again
+          </button>
+        )}
+      </section>
+    );
+  }
+  if (data === null) {
+    return (
+      <section>
+        {backLink}
+        <p>Loading game…</p>
+      </section>
+    );
+  }
+
+  const { game, achievements } = data;
+  const percent = completionPercent(game.unlockedCount, game.achievementCount);
+  // Derived during render, not stored: it always matches the data, filter, sort and search.
+  const shown = filterAndSort(achievements, filter, sort, search);
+
+  return (
+    <section>
+      {backLink}
+      <div className="game-header">
+        {game.iconUrl ? (
+          <img className="achievement-icon" src={game.iconUrl} alt="" width="48" height="48" />
+        ) : (
+          <span className="achievement-icon achievement-icon-placeholder" />
+        )}
+        <div>
+          <h1>{game.name}</h1>
+          <p className="muted">{formatPlaytime(game.playtimeMinutes)}</p>
+        </div>
+      </div>
+
+      {game.lastSyncedAt !== null && game.achievementCount > 0 && (
+        <>
+          <ProgressBar percent={percent} label={`${game.name} completion`} />
+          <p className="muted">{game.unlockedCount} / {game.achievementCount} ({percent}%)</p>
+        </>
+      )}
+      {!user.isDemo && (
+        <button type="button" onClick={syncGame} disabled={syncing}>
+          {syncing ? 'Syncing…' : 'Sync this game'}
+        </button>
+      )}
+      {syncMessage && (
+        <p className={syncMessage.error ? 'error' : 'muted'} role="alert">{syncMessage.text}</p>
+      )}
+
+      {game.lastSyncedAt === null && <p className="muted">This game has not been synced yet.</p>}
+      {game.lastSyncedAt !== null && game.achievementCount === 0 && (
+        <p className="muted">This game has no achievements.</p>
+      )}
+
+      {achievements.length > 0 && (
+        <>
+          <div className="controls">
+            <label>
+              Show
+              <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+                {Object.entries(FILTERS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sort
+              <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                {Object.entries(SORTS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Search by name
+              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </label>
+            <p className="muted">Showing {shown.length} of {achievements.length} achievements</p>
+          </div>
+          {shown.length === 0 ? (
+            <p className="muted">No achievements match.</p>
+          ) : (
+            <ul className="achievement-list">
+              {shown.map((achievement) => (
+                <AchievementRow key={achievement.id} achievement={achievement} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

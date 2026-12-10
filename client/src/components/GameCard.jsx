@@ -1,4 +1,5 @@
 // One game in the Library grid: icon, name, playtime, completion, and a per-game Sync button.
+import { Link } from 'react-router-dom';
 import { completionPercent, formatPlaytime } from '../lib/format.js';
 import ProgressBar from './ProgressBar.jsx';
 
@@ -31,7 +32,7 @@ export default function GameCard({ game, canSync, busy, syncing, error, onSync }
           <span className="game-icon game-icon-placeholder" />
         )}
         <div>
-          <h2 className="game-name">{game.name}</h2>
+          <h2 className="game-name"><Link to={`/games/${game.appId}`}>{game.name}</Link></h2>
           <p className="muted">{formatPlaytime(game.playtimeMinutes)}</p>
         </div>
       </div>
