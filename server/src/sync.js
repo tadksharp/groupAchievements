@@ -102,7 +102,7 @@ export async function syncGame(user, appId, fetchImpl) {
       [
         gameId,
         schema.map((a) => cut(a.apiName, 128)),
-        schema.map((a) => cut(a.name, 200)),
+        schema.map((a) => cut(a.name, 200) || cut(a.apiName, 200)), // Steam can send an empty displayName; the CHECK needs 1+ chars
         schema.map((a) => a.description),
         schema.map((a) => a.hidden),
         schema.map((a) => a.iconUrl),

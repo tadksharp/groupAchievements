@@ -202,6 +202,17 @@ test('a game with no achievements syncs to zero and is marked synced', async () 
   assert.notEqual(rows[0].last_synced_at, null);
 });
 
+test('an achievement with an empty display name falls back to its api name', async () => {
+  const schema = structuredClone(schemaBody);
+  schema.game.availableGameStats.achievements[0].displayName = '';
+  steamWith({ GetSchemaForGame: { body: schema } });
+  const cookie = await signInSteamUser();
+  const res = await syncLibraryAndGame(cookie);
+  assert.equal(res.status, 200);
+  const { rows } = await pool.query(`SELECT name FROM achievements WHERE api_name = 'ACH.SURVIVE_CONTAINER_RIDE'`);
+  assert.equal(rows[0].name, 'ACH.SURVIVE_CONTAINER_RIDE');
+});
+
 test('hidden achievement progress answers isPrivate but still stores the schema', async () => {
   const cookie = await signInSteamUser();
   steamWith({ GetPlayerAchievements: { status: 403, body: privateAchievementsBody } });
