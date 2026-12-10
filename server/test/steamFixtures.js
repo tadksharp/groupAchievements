@@ -26,11 +26,13 @@ export function fakeSteam(routes) {
     const key = Object.keys(routes).find((substring) => String(url).includes(substring));
     const route = key === undefined ? { status: 404, body: {} } : routes[key];
     const { status = 200, body } = typeof route === 'function' ? route(String(url)) : route;
+    // A string body is sent as raw text (for non-JSON answers); anything else is sent as JSON.
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
     return {
       status,
       ok: status >= 200 && status < 300,
-      json: async () => body,
-      text: async () => JSON.stringify(body),
+      json: async () => JSON.parse(text),
+      text: async () => text,
     };
   };
   impl.calls = calls;

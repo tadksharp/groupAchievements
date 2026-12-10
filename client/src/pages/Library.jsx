@@ -3,35 +3,11 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import GameCard from '../components/GameCard.jsx';
-import { completionPercent } from '../lib/format.js';
+import { SORTS, sortGames } from '../lib/sortGames.js';
 import useBulkSync, { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
 
 const PRIVATE_GAMES_MESSAGE =
   'Steam did not share your games list. In Steam, open Edit Profile → Privacy Settings and set Game details to Public, then sync again.';
-
-const SORTS = {
-  name: 'Name',
-  played: 'Most played',
-  high: 'Highest completion',
-  low: 'Lowest completion',
-};
-
-// Returns a new sorted array. Games never synced have no completion, so they go last in both
-// completion sorts.
-function sortGames(games, sort) {
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  const percent = (g) => completionPercent(g.unlockedCount, g.achievementCount);
-  const copy = [...games];
-  if (sort === 'played') return copy.sort((a, b) => b.playtimeMinutes - a.playtimeMinutes || byName(a, b));
-  if (sort === 'high' || sort === 'low') {
-    const direction = sort === 'high' ? -1 : 1;
-    return copy.sort((a, b) => {
-      if ((a.lastSyncedAt === null) !== (b.lastSyncedAt === null)) return a.lastSyncedAt === null ? 1 : -1;
-      return direction * (percent(a) - percent(b)) || byName(a, b);
-    });
-  }
-  return copy.sort(byName);
-}
 
 export default function Library() {
   const { user, refresh } = useAuth();
@@ -70,8 +46,9 @@ export default function Library() {
       })
       .catch((err) => {
         if (cancelled) return;
+        // Refresh the session, and also show the error, so a failed refresh never leaves "Loading" forever.
         if (err.status === 401) refresh();
-        else setLoadError(err.message);
+        setLoadError(err.message);
       });
     return () => {
       cancelled = true;
@@ -85,6 +62,7 @@ export default function Library() {
     setLibraryMessage(null);
     try {
       const result = await api('/sync', { method: 'POST' });
+      refresh(); // the sync stored the real Steam name and avatar; update the header
       if (result.isPrivate) setLibraryMessage({ text: PRIVATE_GAMES_MESSAGE, error: false });
       setReloadCount((n) => n + 1);
     } catch (err) {
@@ -175,11 +153,15 @@ export default function Library() {
           {/* Always rendered with a fixed height so the grid does not jump when text appears. */}
           <p className="sync-status" role="status" aria-live="polite">
             {bulk.progress && `Syncing ${bulk.progress.done} of ${bulk.progress.total}: ${bulk.progress.name}`}
-            {bulk.summary && !bulk.summary.error && bulk.summary.text}
+            {bulk.summary && bulk.summary.text}
           </p>
-          {bulk.summary?.error && <p className="error" role="alert">{bulk.summary.text}</p>}
+          {bulk.summary?.fatal && <p className="error" role="alert">{bulk.summary.fatal}</p>}
           {bulk.summary?.sawPrivate && <p className="muted">{PRIVATE_ACHIEVEMENTS_MESSAGE}</p>}
         </div>
+      )}
+
+      {!user.isDemo && data.librarySyncedAt !== null && data.games.length === 0 && (
+        <p className="muted">No games yet. If you own games on Steam, your game details are probably private. {PRIVATE_GAMES_MESSAGE}</p>
       )}
 
       {data.games.length > 0 && (

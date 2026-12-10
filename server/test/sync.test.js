@@ -216,6 +216,10 @@ test('hidden achievement progress answers isPrivate but still stores the schema'
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { isPrivate: true, achievementCount: 2, unlockedCount: 0 });
   assert.equal(await count('achievements'), 2);
+  // Hidden progress must not mark the game as synced (the Library would show 0% as fact).
+  const synced = await pool.query(
+    `SELECT ug.last_synced_at FROM user_games ug JOIN games g ON g.id = ug.game_id WHERE g.steam_appid = 620`);
+  assert.equal(synced.rows[0].last_synced_at, null);
 
   // Unlocks stored earlier stay when a later sync finds the progress hidden.
   steamWith();
@@ -223,6 +227,99 @@ test('hidden achievement progress answers isPrivate but still stores the schema'
   steamWith({ GetPlayerAchievements: { status: 403, body: privateAchievementsBody } });
   const again = await post('/api/sync/620', cookie);
   assert.deepEqual(await again.json(), { isPrivate: true, achievementCount: 2, unlockedCount: 1 });
+});
+
+test('a failed rarity call does not fail the game sync', async () => {
+  steamWith({ GetGlobalAchievementPercentagesForApp: { status: 500, body: {} } });
+  const cookie = await signInSteamUser();
+  const res = await syncLibraryAndGame(cookie);
+  assert.equal(res.status, 200);
+  assert.equal(await count('achievements'), 2);
+  const { rows } = await pool.query('SELECT global_pct FROM achievements');
+  assert.deepEqual(rows, [{ global_pct: null }, { global_pct: null }]);
+});
+
+test('a sync without rarity keeps the stored percentages', async () => {
+  steamWith();
+  const cookie = await signInSteamUser();
+  await syncLibraryAndGame(cookie);
+  steamWith({ GetGlobalAchievementPercentagesForApp: { status: 403, body: {} } });
+  assert.equal((await post('/api/sync/620', cookie)).status, 200);
+  const { rows } = await pool.query(`SELECT global_pct FROM achievements WHERE api_name = 'ACH.SURVIVE_CONTAINER_RIDE'`);
+  assert.equal(rows[0].global_pct, '92.400');
+});
+
+test('global_pct is NULL for an achievement Steam gave no percentage for', async () => {
+  const percentages = { achievementpercentages: { achievements: [{ name: 'ACH.SURVIVE_CONTAINER_RIDE', percent: '50' }] } };
+  steamWith({ GetGlobalAchievementPercentagesForApp: { body: percentages } });
+  const cookie = await signInSteamUser();
+  await syncLibraryAndGame(cookie);
+  const { rows } = await pool.query('SELECT api_name, global_pct FROM achievements ORDER BY api_name');
+  assert.deepEqual(rows, [
+    { api_name: 'ACH.SECRET', global_pct: null },
+    { api_name: 'ACH.SURVIVE_CONTAINER_RIDE', global_pct: '50.000' },
+  ]);
+});
+
+test('a duplicate app id from Steam is stored once', async () => {
+  const dup = structuredClone(ownedGamesBody);
+  dup.response.games.push({ appid: 620, name: 'Portal 2 again', playtime_forever: 1, img_icon_url: '' });
+  steamWith({ GetOwnedGames: { body: dup } });
+  const res = await post('/api/sync', await signInSteamUser());
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { isPrivate: false, gameCount: 2 });
+  assert.equal(await count('games'), 2);
+  assert.equal(await count('user_games'), 2);
+});
+
+test('an achievement without an api name is skipped', async () => {
+  const schema = structuredClone(schemaBody);
+  schema.game.availableGameStats.achievements.push({ displayName: 'Nameless', hidden: 0 });
+  steamWith({ GetSchemaForGame: { body: schema } });
+  const res = await syncLibraryAndGame(await signInSteamUser());
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { isPrivate: false, achievementCount: 2, unlockedCount: 1 });
+});
+
+test('two achievements with the same api name after cutting are stored once', async () => {
+  const schema = structuredClone(schemaBody);
+  const long = 'X'.repeat(128);
+  schema.game.availableGameStats.achievements.push(
+    { name: `${long}1`, displayName: 'One', hidden: 0 }, { name: `${long}2`, displayName: 'Two', hidden: 0 });
+  steamWith({ GetSchemaForGame: { body: schema } });
+  const res = await syncLibraryAndGame(await signInSteamUser());
+  assert.equal(res.status, 200);
+  assert.equal(await count('achievements'), 3);
+});
+
+test('a failed profile lookup does not fail the library sync', async () => {
+  const cookie = await signInSteamUser();
+  steamWith();
+  await post('/api/sync', cookie);
+  steamWith({ GetPlayerSummaries: { status: 500, body: {} } });
+  const res = await post('/api/sync', cookie);
+  assert.equal(res.status, 200);
+  assert.equal(await count('games'), 2);
+  assert.equal((await pool.query('SELECT display_name FROM users')).rows[0].display_name, 'Tad');
+});
+
+test('a 2,000-game library syncs in one request', async () => {
+  const games = Array.from({ length: 2000 }, (_, i) => ({ appid: 1000 + i, name: `Game ${i}`, playtime_forever: i, img_icon_url: '' }));
+  steamWith({ GetOwnedGames: { body: { response: { game_count: 2000, games } } } });
+  const res = await post('/api/sync', await signInSteamUser());
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { isPrivate: false, gameCount: 2000 });
+  assert.equal(await count('games'), 2000);
+  assert.equal(await count('user_games'), 2000);
+});
+
+test('very long and non-ASCII names are stored truncated', async () => {
+  const long = { response: { game_count: 1, games: [{ appid: 7, name: '🎮'.repeat(300), playtime_forever: 0, img_icon_url: '' }] } };
+  steamWith({ GetOwnedGames: { body: long }, GetPlayerSummaries: { body: { response: { players: [{ personaname: '🎮'.repeat(100) }] } } } });
+  const res = await post('/api/sync', await signInSteamUser());
+  assert.equal(res.status, 200);
+  assert.equal((await pool.query('SELECT char_length(name) AS n FROM games')).rows[0].n, 200);
+  assert.equal((await pool.query('SELECT char_length(display_name) AS n FROM users')).rows[0].n, 64);
 });
 
 test('a game the user does not own is 404 and never calls Steam', async () => {
@@ -276,7 +373,9 @@ test('a rejected key is a 502 with a message', async () => {
   steamWith({ GetOwnedGames: { status: 403, body: {} } });
   const res = await post('/api/sync', cookie);
   assert.equal(res.status, 502);
-  assert.deepEqual(await res.json(), { error: "Steam rejected this server's API key" });
+  const text = await res.text();
+  assert.deepEqual(JSON.parse(text), { error: "Steam rejected this server's API key" });
+  assert.ok(!text.includes('test-key')); // the key never reaches a response
 });
 
 test('a missing STEAM_API_KEY is a 503 saying sync is not set up', async (t) => {

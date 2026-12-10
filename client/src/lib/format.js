@@ -6,8 +6,8 @@ export function formatPlaytime(minutes) {
   return `${(minutes / 60).toFixed(1)} h`;
 }
 
-// Whole-number percent from 0 to 100; a game with no achievements counts as 0.
+// Whole-number percent from 0 to 100, rounded down so 199 of 200 never shows as 100%; a game with no achievements counts as 0.
 export function completionPercent(unlocked, total) {
   if (total === 0) return 0;
-  return Math.round((unlocked / total) * 100);
+  return Math.floor((unlocked / total) * 100);
 }

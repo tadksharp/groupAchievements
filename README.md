@@ -33,7 +33,7 @@ A web app where players sync their Steam achievements and build shareable challe
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string (Neon pooled URL in production) |
 | `TEST_DATABASE_URL` | Local/test only: test database; its name must end in `_test` |
-| `STEAM_API_KEY` | Steam Web API key (server-side only) |
+| `STEAM_API_KEY` | Steam Web API key (server-side only), required for Steam sync. Get one at https://steamcommunity.com/dev/apikey. Without it the sync routes answer 503 "Steam sync is not set up on this server yet" |
 | `SESSION_SECRET` | Long random string for session security |
 | `APP_URL` | Public URL of the site, e.g. `http://localhost:5173` |
 
@@ -63,9 +63,9 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 
 ### Steam sync
 
-`POST /api/sync` calls `GetPlayerSummaries` (name and avatar) and `GetOwnedGames` (games, icons, playtime) and stores them in `users`, `games` and `user_games`. `POST /api/sync/:appId` then calls `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp` and `GetPlayerAchievements` for that one game and stores `achievements` and `user_achievements`.
+`POST /api/sync` calls `GetPlayerSummaries` (display name and avatar) and `GetOwnedGames` (games, icons, playtime) and stores them in `users`, `games` and `user_games`. `POST /api/sync/:appId` then calls `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp` and `GetPlayerAchievements` for that one game and stores `achievements` and `user_achievements`. Rarity is optional: if that call fails, the sync still succeeds and any stored percentages are kept.
 Each game is its own request because a serverless function has a time limit, and syncing a whole library in one call could exceed it. The Library page calls it once per game.
-A private profile does not crash anything: the sync answers 200 with `isPrivate: true`, deletes nothing, and the page explains how to make the profile public. Syncing twice never duplicates rows.
+A private profile does not crash anything: the sync answers 200 with `isPrivate: true`, deletes nothing, and the page explains how to make the profile public. A game whose achievement progress is hidden is not marked as synced, so the Library keeps showing it as "Not synced yet" instead of 0%. Syncing twice never duplicates rows.
 `STEAM_API_KEY` is required and is read only on the server; it is never sent to the browser. Without it, sync answers 503. The demo account cannot sync (it has no SteamID).
 
 ### Library view
@@ -132,7 +132,7 @@ Postgres on Neon (`group-achievements-db`, free plan), created through the Verce
 | `DATABASE_URL_UNPOOLED` | Neon integration (direct) | Running migrations |
 | `SESSION_SECRET` | Set by hand (random 32 bytes, hex) | Session security |
 | `APP_URL` | Set by hand (the live URL) | Steam `return_to` and the post-login redirect |
-| `STEAM_API_KEY` | Not set yet | Steam sync (build step 2); nothing uses it before then |
+| `STEAM_API_KEY` | Set by hand (https://steamcommunity.com/dev/apikey) | Steam sync; set it in `.env` locally and in the Vercel project for production |
 
 ### Running migrations against production
 

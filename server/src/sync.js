@@ -16,7 +16,8 @@ async function inTransaction(fn) {
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    // If the connection already dropped, ROLLBACK fails too; that must not hide the original error.
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
@@ -24,12 +25,20 @@ async function inTransaction(fn) {
 }
 
 export async function syncLibrary(user, fetchImpl) {
-  const [summary, games] = await Promise.all([
-    getPlayerSummary(user.steamId, fetchImpl),
+  const [summary, owned] = await Promise.all([
+    // The name and avatar are cosmetic, so a failed lookup is ignored (a missing key must still be reported).
+    getPlayerSummary(user.steamId, fetchImpl).catch((err) => {
+      if (err.kind === 'not_configured') throw err;
+      return null;
+    }),
     getOwnedGames(user.steamId, fetchImpl),
   ]);
   // Steam may omit the name; an empty value becomes NULL so COALESCE keeps the old name.
   const name = cut(summary?.displayName, 64).trim() || null;
+
+  // A duplicate app id would make ON CONFLICT fail for the whole batch. A fixed order means two people
+  // syncing overlapping libraries lock rows in the same order, so they cannot deadlock.
+  const games = owned && [...new Map(owned.map((g) => [g.appId, g])).values()].sort((a, b) => a.appId - b.appId);
 
   return inTransaction(async (client) => {
     // COALESCE(new, old): a missing summary or name leaves the stored value alone.
@@ -81,16 +90,24 @@ export async function syncGame(user, appId, fetchImpl) {
   if (owned.rows.length === 0) return null;
   const gameId = owned.rows[0].id;
 
-  const [schema, percentages, unlocks] = await Promise.all([
+  const [rawSchema, percentages, unlocks] = await Promise.all([
     getGameSchema(appId, fetchImpl),
-    getGlobalPercentages(appId, fetchImpl),
+    // Rarity is a nice-to-have, so a failure gives no percentages (a missing key must still be reported).
+    getGlobalPercentages(appId, fetchImpl).catch((err) => {
+      if (err.kind === 'not_configured') throw err;
+      return new Map();
+    }),
     getPlayerAchievements(user.steamId, appId, fetchImpl),
   ]);
+  // Skip entries without an api name, and keep one entry per 128-character-cut name (the column limit),
+  // since two rows with the same key would make ON CONFLICT fail for the whole batch.
+  const schema = [...new Map(rawSchema.filter((a) => a.apiName).map((a) => [cut(a.apiName, 128), a])).values()];
 
   return inTransaction(async (client) => {
     // One row per schema achievement. ON CONFLICT (game_id, api_name) updates text and rarity when Steam
     // changes them; the achievement's id stays the same, so challenges that point at it keep working.
-    // An empty schema inserts zero rows. global_pct is NULL when Steam gave no percentage.
+    // An empty schema inserts zero rows. global_pct is NULL when Steam gave no percentage; on an update
+    // COALESCE keeps the old value when Steam sent none this time.
     await client.query(
       `INSERT INTO achievements (game_id, source, api_name, name, description, icon_url, hidden, global_pct)
        SELECT $1, 'steam', t.api_name, t.name, t.description, t.icon_url, t.hidden, t.global_pct
@@ -98,7 +115,8 @@ export async function syncGame(user, appId, fetchImpl) {
               AS t(api_name, name, description, hidden, icon_url, global_pct)
        ON CONFLICT (game_id, api_name) DO UPDATE
          SET name = EXCLUDED.name, description = EXCLUDED.description, icon_url = EXCLUDED.icon_url,
-             hidden = EXCLUDED.hidden, global_pct = EXCLUDED.global_pct`,
+             hidden = EXCLUDED.hidden,
+             global_pct = COALESCE(EXCLUDED.global_pct, achievements.global_pct)`,
       [
         gameId,
         schema.map((a) => cut(a.apiName, 128)),
@@ -122,9 +140,9 @@ export async function syncGame(user, appId, fetchImpl) {
          ON CONFLICT (user_id, achievement_id) DO NOTHING`,
         [user.id, gameId, unlocks.map((u) => cut(u.apiName, 128)), unlocks.map((u) => u.unlockedAt)],
       );
+      // Only a game whose progress we could read counts as synced; otherwise the Library would show 0% as fact.
+      await client.query('UPDATE user_games SET last_synced_at = now() WHERE user_id = $1 AND game_id = $2', [user.id, gameId]);
     }
-
-    await client.query('UPDATE user_games SET last_synced_at = now() WHERE user_id = $1 AND game_id = $2', [user.id, gameId]);
 
     // Counts come from the database after the writes, so they include earlier syncs.
     const { rows } = await client.query(

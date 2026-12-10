@@ -9,7 +9,9 @@ export const PRIVATE_ACHIEVEMENTS_MESSAGE =
 export default function useBulkSync({ onGameSynced, onUnauthorized }) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(null); // { done, total, name } while running
-  const [summary, setSummary] = useState(null); // { text, error } once finished
+  // Once finished: { text, fatal, sawPrivate }. text is the counts line, fatal is the message that
+  // ended the loop early (or null), sawPrivate is true if any game's progress was hidden.
+  const [summary, setSummary] = useState(null);
 
   // Refs, not state: the loop reads these between requests and must see the latest value,
   // while a state variable would be stale inside the already-running async function.
@@ -36,8 +38,10 @@ export default function useBulkSync({ onGameSynced, onUnauthorized }) {
     setSummary(null);
     let synced = 0;
     let failed = 0;
+    let streak = 0; // failures in a row; one success resets it
+    let lastError = null; // message of the most recent failure
     let sawPrivate = false;
-    let fatal = null; // a message that ended the loop early (503, expired session)
+    let fatal = null; // a message that ended the loop early (503, expired session, 3 failures in a row)
     let stopped = false;
 
     for (let i = 0; i < games.length; i++) {
@@ -52,6 +56,7 @@ export default function useBulkSync({ onGameSynced, onUnauthorized }) {
         const result = await api(`/sync/${game.appId}`, { method: 'POST' });
         if (!mountedRef.current) return;
         synced++;
+        streak = 0;
         if (result.isPrivate) sawPrivate = true;
         else onGameSynced(game.appId, result);
       } catch (err) {
@@ -67,16 +72,23 @@ export default function useBulkSync({ onGameSynced, onUnauthorized }) {
           break;
         }
         failed++;
+        streak++;
+        lastError = err.message;
+        // Three failures in a row means something is wrong for every game (for example a rejected key).
+        if (streak >= 3) {
+          fatal = lastError;
+          break;
+        }
       }
     }
 
     const counts =
       `${stopped ? 'Stopped. ' : ''}Synced ${synced} ${synced === 1 ? 'game' : 'games'}` +
-      (failed > 0 ? `, ${failed} failed.` : '.');
+      (failed > 0 ? `, ${failed} failed (${lastError}).` : '.');
     setRunning(false);
     setProgress(null);
-    // A fatal message replaces the counts: it is what the user needs to act on.
-    setSummary({ text: fatal ?? counts, error: fatal !== null, sawPrivate });
+    // Both are kept: the counts say what got done, the fatal message says why the loop ended.
+    setSummary({ text: counts, fatal, sawPrivate });
   }
 
   return { running, progress, summary, start, stop };

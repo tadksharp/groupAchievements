@@ -127,9 +127,52 @@ test('a network failure is reported as unavailable and the message hides the key
     err instanceof SteamApiError && err.kind === 'unavailable' && !err.message.includes('test-key'));
 });
 
-test('a non-JSON body is treated as empty', async () => {
-  const fetchImpl = async () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError('bad json'); } });
-  assert.equal(await getOwnedGames(STEAM_ID, fetchImpl), null);
+test('a 200 with a non-JSON body is reported as unavailable, not as private', async () => {
+  const fake = fakeSteam({ GetOwnedGames: { body: '<html>Service Unavailable</html>' } });
+  await rejectsWith(getOwnedGames(STEAM_ID, fake), 'unavailable');
+});
+
+test('an unexpected status from GetOwnedGames is unavailable, not private', async () => {
+  const fake = fakeSteam({ GetOwnedGames: { status: 404, body: {} } });
+  await rejectsWith(getOwnedGames(STEAM_ID, fake), 'unavailable');
+});
+
+test('GetSchemaForGame treats 400 as no achievements and 404 as unavailable', async () => {
+  const none = fakeSteam({ GetSchemaForGame: { status: 400, body: {} } });
+  assert.deepEqual(await getGameSchema(620, none), []);
+  const missing = fakeSteam({ GetSchemaForGame: { status: 404, body: {} } });
+  await rejectsWith(getGameSchema(620, missing), 'unavailable');
+});
+
+test('a public account with zero games gives an empty list', async () => {
+  const fake = fakeSteam({ GetOwnedGames: { body: { response: { game_count: 0 } } } });
+  assert.deepEqual(await getOwnedGames(STEAM_ID, fake), []);
+});
+
+test('achieved and hidden sent as strings are understood', async () => {
+  const schema = fakeSteam({ GetSchemaForGame: { body: { game: { availableGameStats: { achievements: [
+    { name: 'A', displayName: 'A', hidden: '1' }] } } } } });
+  assert.equal((await getGameSchema(620, schema))[0].hidden, true);
+  const player = fakeSteam({ GetPlayerAchievements: { body: { playerstats: { achievements: [
+    { apiname: 'A', achieved: '1', unlocktime: '1300000000' }, { apiname: 'B', achieved: '0', unlocktime: '0' }] } } } });
+  assert.deepEqual(await getPlayerAchievements(STEAM_ID, 620, player),
+    [{ apiName: 'A', unlockedAt: new Date(1300000000 * 1000) }]);
+});
+
+test('an unexpected shape (achievements not an array) gives an empty list, not a crash', async () => {
+  const schema = fakeSteam({ GetSchemaForGame: { body: { game: { availableGameStats: { achievements: { oops: 1 } } } } } });
+  assert.deepEqual(await getGameSchema(620, schema), []);
+  const player = fakeSteam({ GetPlayerAchievements: { body: { playerstats: { achievements: 'none' } } } });
+  assert.deepEqual(await getPlayerAchievements(STEAM_ID, 620, player), []);
+  const percents = fakeSteam({ GetGlobalAchievementPercentagesForApp: { body: { achievementpercentages: { achievements: 5 } } } });
+  assert.equal((await getGlobalPercentages(620, percents)).size, 0);
+  const players = fakeSteam({ GetPlayerSummaries: { body: { response: { players: 'x' } } } });
+  assert.equal(await getPlayerSummary(STEAM_ID, players), null);
+});
+
+test('a timeout while reading the body is unavailable', async () => {
+  const fetchImpl = async () => ({ status: 200, ok: true, text: async () => { throw new Error('aborted'); } });
+  await rejectsWith(getOwnedGames(STEAM_ID, fetchImpl), 'unavailable');
 });
 
 test('with no STEAM_API_KEY every call rejects as not_configured without calling Steam', async (t) => {
