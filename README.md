@@ -32,7 +32,7 @@ A web app where players sync their Steam achievements and build shareable challe
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string (Neon pooled URL in production) |
-| `TEST_DATABASE_URL` | Test database; its name must end in `_test` |
+| `TEST_DATABASE_URL` | Local/test only: test database; its name must end in `_test` |
 | `STEAM_API_KEY` | Steam Web API key (server-side only) |
 | `SESSION_SECRET` | Long random string for session security |
 | `APP_URL` | Public URL of the site, e.g. `http://localhost:5173` |
@@ -79,3 +79,63 @@ Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_in
 ### Migrations
 
 Migrations are numbered `.sql` files in `server/migrations/`. `npm run migrate` applies each new one in a transaction and records it in `schema_migrations`. Never edit a migration after it has run; add a new numbered file instead. Applied so far: 001 (initial schema), 002 (source integrity and sync columns).
+
+## Deployment
+
+Live at https://group-achievements.vercel.app (one Vercel project, `group-achievements`).
+
+### How it is laid out on Vercel
+
+The project uses Vercel **Services** (a beta feature). `vercel.json` declares two services in one project, plus routing rules:
+
+```json
+"services": {
+  "client": { "root": "client", "framework": "vite",
+              "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] },
+  "server": { "root": "server", "framework": "express", "entrypoint": "index.js" }
+},
+"rewrites": [
+  { "source": "/api/(.*)", "destination": { "service": "server" } },
+  { "source": "/(.*)",     "destination": { "service": "client" } }
+]
+```
+
+- `client` is the Vite build of the React SPA. `server` is the Express app; `server/index.js` default-exports it and Vercel runs it as a serverless function.
+- `/api/*` goes to `server`; everything else goes to `client`. The Express app receives the original path (`/api/health`, not `/health`), which is why its routes are mounted under `/api`.
+- The `client` service rewrites every path to `/index.html`. Without that, opening a deep link like `/library` would 404, because no such file exists; with it the SPA loads and React Router takes over.
+
+### Database
+
+Postgres on Neon (`group-achievements-db`, free plan), created through the Vercel Marketplace Neon integration and connected to the project. The integration sets `DATABASE_URL` (the **pooled** string, host contains `-pooler`) and `DATABASE_URL_UNPOOLED` (the direct connection). The app uses the pooled one, because many short-lived serverless instances would otherwise exhaust Postgres connections. The direct one is used only for migrations.
+
+### Production environment variables
+
+| Name | Comes from | Used for |
+| --- | --- | --- |
+| `DATABASE_URL` | Neon integration (pooled) | The app's database connection |
+| `DATABASE_URL_UNPOOLED` | Neon integration (direct) | Running migrations |
+| `SESSION_SECRET` | Set by hand (random 32 bytes, hex) | Session security |
+| `APP_URL` | Set by hand (the live URL) | Steam `return_to` and the post-login redirect |
+| `STEAM_API_KEY` | Not set yet | Steam sync (build step 2); nothing uses it before then |
+
+### Running migrations against production
+
+Migrations do not run on deploy. Run them from your machine against the direct connection. Both 001 and 002 are applied in production.
+
+```powershell
+vercel env pull .vercel/.env.production.local --environment=production
+# Copy the value of DATABASE_URL_UNPOOLED from that file, then set it for this one command only:
+$env:DATABASE_URL = "<value of DATABASE_URL_UNPOOLED>"; npm run migrate; Remove-Item Env:DATABASE_URL
+```
+
+Do not leave `DATABASE_URL` set in your shell, or later local runs would hit production. `.vercel/` is git-ignored.
+
+### Deploying
+
+From the repo root run `vercel deploy --prod` (CLI v68 was used, via `npx vercel@latest`). The GitHub repository is not connected to the Vercel project, so pushing to GitHub does not deploy.
+
+### Caveats
+
+- Steam sign-in only works on the production URL: `APP_URL` points there, so a preview deployment would redirect to production.
+- `server/src/env.js` throws `APP_URL is not set` when `VERCEL` is set and `APP_URL` is missing. `vercel dev` and files written by `vercel env pull` set `VERCEL=1`, so local runs that load such a file need `APP_URL` too. Normal local development with the root `.env` is unaffected.
+- `pg` prints a warning that `sslmode=require` is treated as `verify-full` when connecting to Neon. It is informational.
