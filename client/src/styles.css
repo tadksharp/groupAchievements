@@ -57,14 +57,52 @@ nav a.active { color: var(--text); }
   margin-top: 1.5rem;
 }
 
-button {
+button,
+a.button {
+  display: inline-block;
   background: var(--accent);
   color: #fff;
   border: 0;
   border-radius: 6px;
   padding: 0.6rem 1.1rem;
   font-size: 1rem;
+  font-family: inherit;
+  line-height: 1.5;
+  text-decoration: none;
   cursor: pointer;
+}
+
+/* Keyboard users must always see where focus is. */
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+button.secondary {
+  background: transparent;
+  border: 1px solid var(--muted);
+  color: var(--text);
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.header-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-user nav a { margin-left: 0; }
+
+.badge {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 4px;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 button:disabled {

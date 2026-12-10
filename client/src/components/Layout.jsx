@@ -1,17 +1,44 @@
-// Shared page frame: header with app name and nav, then the current page via <Outlet />.
-import { NavLink, Outlet } from 'react-router-dom';
+// Shared page frame: header with app name, nav and user info, then the current page via <Outlet />.
+import { useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function Layout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [signOutError, setSignOutError] = useState(null);
+
+  async function handleSignOut() {
+    setSignOutError(null);
+    try {
+      await logout();
+      navigate('/');
+    } catch (err) {
+      setSignOutError(err.message);
+    }
+  }
+
   return (
     <>
       <header className="site-header">
         <div className="container header-inner">
           <span className="brand">Achievement Challenges</span>
-          <nav>
-            <NavLink to="/" end>Home</NavLink>
-            <NavLink to="/library">Library</NavLink>
-          </nav>
+          {user && (
+            <div className="header-user">
+              <nav>
+                <NavLink to="/library">Library</NavLink>
+              </nav>
+              <span className="user-name">{user.displayName}</span>
+              {user.isDemo && <span className="badge">Demo</span>}
+              <button type="button" className="secondary" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
+        {signOutError && (
+          <p className="error container" role="alert">{signOutError}</p>
+        )}
       </header>
       <main className="container">
         <Outlet />

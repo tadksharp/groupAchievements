@@ -37,6 +37,25 @@ A web app where players sync their Steam achievements and build shareable challe
 | `SESSION_SECRET` | Long random string for session security |
 | `APP_URL` | Public URL of the site, e.g. `http://localhost:5173` |
 
+## Signing in
+
+- **Steam**: the "Sign in with Steam" link goes to `/api/auth/steam`, which sends the browser to Steam's OpenID 2.0 page. Steam sends it back to `/api/auth/steam/return`; the server checks the response with Steam (`check_authentication`), creates a session, and redirects to `/library`. On failure you land on `/?error=steam_login_failed`.
+- **Demo**: "Try the demo account" calls `POST /api/auth/demo` and signs in as the seeded "Demo Player" without Steam.
+- The session is an httpOnly cookie holding a random id; the client asks `GET /api/me` on page load to learn who is signed in. "Sign out" calls `POST /api/auth/logout`.
+
+## API
+
+All responses are JSON. Errors look like `{ "error": "message" }`.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/health` | Server liveness check |
+| `GET /api/auth/steam` | Redirects the browser to Steam to sign in |
+| `GET /api/auth/steam/return` | Steam sends the browser back here; verifies, creates a session, redirects |
+| `POST /api/auth/demo` | Signs in as the demo user; returns `{ user }` |
+| `POST /api/auth/logout` | Ends the session; returns `{ ok: true }` |
+| `GET /api/me` | Returns `{ user }`, or `{ user: null }` when signed out |
+
 ## Schema
 
 Defined in `server/migrations/001_initial_schema.sql`.
