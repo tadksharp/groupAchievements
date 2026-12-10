@@ -3,8 +3,10 @@ import { Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import RequireAuth from './auth/RequireAuth.jsx';
 import Landing from './pages/Landing.jsx';
+import ChallengeEditor from './pages/ChallengeEditor.jsx';
 import GameDetail from './pages/GameDetail.jsx';
 import Library from './pages/Library.jsx';
+import MyChallenges from './pages/MyChallenges.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -15,6 +17,9 @@ export default function App() {
         <Route element={<RequireAuth />}>
           <Route path="/library" element={<Library />} />
           <Route path="/games/:appId" element={<GameDetail />} />
+          <Route path="/challenges/mine" element={<MyChallenges />} />
+          <Route path="/challenges/new" element={<ChallengeEditor />} />
+          <Route path="/challenges/:id/edit" element={<ChallengeEditor />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -239,3 +239,73 @@ select:focus-visible {
 .achievement-icon.locked { filter: grayscale(1); opacity: 0.5; }
 
 .achievement-icon-placeholder { display: inline-block; background: var(--bg); }
+
+/* Challenge editor and My challenges. */
+.header-user nav a + a { margin-left: 1rem; }
+
+.form { display: flex; flex-direction: column; gap: 1rem; max-width: 600px; margin: 1rem 0; }
+
+.field { display: flex; flex-direction: column; gap: 0.25rem; }
+
+.check { display: flex; gap: 0.5rem; align-items: center; }
+
+.form input[type="text"],
+.form textarea,
+.form select { width: 100%; }
+
+textarea {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+textarea:focus-visible,
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+button.danger { background: var(--danger); }
+
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item-row {
+  background: var(--surface);
+  border: 1px solid #2a2e3a;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+}
+
+.note-input { width: 100%; margin-top: 0.25rem; }
+
+.item-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.picker-results { max-height: 28rem; overflow-y: auto; }
+
+.challenge-card {
+  background: var(--surface);
+  border: 1px solid #2a2e3a;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+}
+
+.challenge-list { margin-top: 1rem; }
+
+.challenge-name { margin: 0; font-size: 1.1rem; }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0; }
