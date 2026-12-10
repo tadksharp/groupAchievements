@@ -2,30 +2,13 @@
 import pg from 'pg';
 import { config } from './env.js';
 
-let pool;
+// Failing at startup with a clear message beats a confusing connection error later.
+if (!config.databaseUrl) throw new Error('DATABASE_URL is not set');
 
-// Created lazily so importing this file never fails when DATABASE_URL is unset.
-function getPool() {
-  if (!pool) {
-    if (!config.databaseUrl) throw new Error('DATABASE_URL is not set');
-    // Small max: each serverless instance gets its own pool, and Neon's pooler fans them in.
-    pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
-  }
-  return pool;
-}
-
-// `pool` is a proxy so callers can write pool.query / pool.connect / pool.end directly
-// while the real Pool is still only created on first use.
-const poolProxy = new Proxy({}, {
-  get: (_, prop) => {
-    const real = getPool();
-    const value = real[prop];
-    return typeof value === 'function' ? value.bind(real) : value;
-  },
-});
-
-export { poolProxy as pool };
+// A pg Pool opens no connection until the first query, so creating it at import is cheap.
+// Small max: each serverless instance gets its own pool, and Neon's pooler fans them in.
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
 
 export function query(text, params) {
-  return getPool().query(text, params);
+  return pool.query(text, params);
 }
