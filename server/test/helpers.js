@@ -1,4 +1,6 @@
 // Test helper: start the Express app on a random free port so tests can call it with fetch.
+import { pool } from '../src/db.js';
+import { runMigrations } from '../src/migrate.js';
 
 export function startTestServer(app) {
   return new Promise((resolve) => {
@@ -10,4 +12,10 @@ export function startTestServer(app) {
       });
     });
   });
+}
+
+// Wipe the test database and rebuild the full schema from the real migrations.
+export async function resetDatabase() {
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await runMigrations(pool);
 }
