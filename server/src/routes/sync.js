@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { SteamApiError } from '../steamApi.js';
 import { syncLibrary, syncGame } from '../sync.js';
+import { parseId } from '../ids.js';
 
 const router = Router();
 
@@ -36,9 +37,8 @@ router.post('/sync', requireUser, rejectDemo, async (req, res) => {
 });
 
 router.post('/sync/:appId', requireUser, rejectDemo, async (req, res) => {
-  // Digits only, no leading zero, and small enough for Postgres's 4-byte integer column.
-  const appId = /^[1-9]\d{0,9}$/.test(req.params.appId) ? Number(req.params.appId) : 0;
-  if (appId === 0 || appId > 2147483647) return res.status(400).json({ error: 'Invalid app id' });
+  const appId = parseId(req.params.appId);
+  if (appId === null) return res.status(400).json({ error: 'Invalid app id' });
   try {
     const result = await syncGame(req.user, appId, req.app.get('steamFetch') ?? fetch);
     if (!result) return res.status(404).json({ error: 'That game is not in your library. Sync your library first.' });

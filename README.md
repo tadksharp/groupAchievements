@@ -60,6 +60,7 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `POST /api/sync` | Signed in, Steam users only: copies the profile, owned games and playtime from Steam into Postgres |
 | `POST /api/sync/:appId` | Signed in, Steam users only: copies one owned game's achievements and your unlocks |
 | `GET /api/games` | Signed in: your library as `{ librarySyncedAt, games }`, each game with playtime, achievement total and your unlocked count |
+| `GET /api/games/:appId` | Signed in: one owned game as `{ game, achievements }`, each achievement with rarity (`globalPct`, null if unknown) and whether you unlocked it; 404 if the game is not in your library |
 
 ### Steam sync
 
