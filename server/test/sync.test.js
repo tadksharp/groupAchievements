@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { config } from '../src/env.js';
 import { pool } from '../src/db.js';
-import { createSession } from '../src/sessions.js';
-import { startTestServer, resetDatabase, cookieFrom } from './helpers.js';
+import { startTestServer, resetDatabase, cookieFrom, createSteamUserSession } from './helpers.js';
 import {
   fakeSteam, summaryBody, ownedGamesBody, privateOwnedGamesBody, schemaBody, noAchievementsSchemaBody,
   percentagesBody, playerAchievementsBody, privateAchievementsBody, noStatsBody,
@@ -35,11 +34,7 @@ after(async () => {
 
 // Insert a Steam user and a session for it; returns the `sid=<token>` cookie string.
 async function signInSteamUser(steamId = STEAM_ID) {
-  const { rows } = await pool.query(
-    `INSERT INTO users (steam_id, display_name) VALUES ($1, $2) RETURNING id`,
-    [steamId, `Steam user ${steamId.slice(-4)}`],
-  );
-  return `sid=${await createSession(rows[0].id)}`;
+  return (await createSteamUserSession(steamId)).cookie;
 }
 async function signInDemo() {
   const res = await fetch(`${server.url}/api/auth/demo`, { method: 'POST' });

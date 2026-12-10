@@ -57,6 +57,16 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `POST /api/auth/demo` | Signs in as the demo user; returns `{ user }` |
 | `POST /api/auth/logout` | Ends the session; returns `{ ok: true }` |
 | `GET /api/me` | Returns `{ user }`, or `{ user: null }` when signed out |
+| `POST /api/sync` | Signed in, Steam users only: copies the profile, owned games and playtime from Steam into Postgres |
+| `POST /api/sync/:appId` | Signed in, Steam users only: copies one owned game's achievements and your unlocks |
+| `GET /api/games` | Signed in: your library as `{ librarySyncedAt, games }`, each game with playtime, achievement total and your unlocked count |
+
+### Steam sync
+
+`POST /api/sync` calls `GetPlayerSummaries` (name and avatar) and `GetOwnedGames` (games, icons, playtime) and stores them in `users`, `games` and `user_games`. `POST /api/sync/:appId` then calls `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp` and `GetPlayerAchievements` for that one game and stores `achievements` and `user_achievements`.
+Each game is its own request because a serverless function has a time limit, and syncing a whole library in one call could exceed it. The Library page (task 4) is meant to call it once per game.
+A private profile does not crash anything: the sync answers 200 with `isPrivate: true`, deletes nothing, and the page explains how to make the profile public. Syncing twice never duplicates rows.
+`STEAM_API_KEY` is required and is read only on the server; it is never sent to the browser. Without it, sync answers 503. The demo account cannot sync (it has no SteamID).
 
 ## Schema
 
