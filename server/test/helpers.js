@@ -14,6 +14,9 @@ export function startTestServer(app) {
   });
 }
 
+// Turn a Set-Cookie response header into the `sid=...` pair a browser would send back.
+export const cookieFrom = (res) => res.headers.get('set-cookie').split(';')[0];
+
 // Wipe the test database and rebuild the full schema from the real migrations.
 export async function resetDatabase() {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');

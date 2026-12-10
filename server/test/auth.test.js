@@ -5,7 +5,7 @@ import express from 'express';
 import app from '../src/app.js';
 import { pool } from '../src/db.js';
 import { loadUser, requireUser } from '../src/middleware/auth.js';
-import { startTestServer, resetDatabase } from './helpers.js';
+import { startTestServer, resetDatabase, cookieFrom } from './helpers.js';
 
 let server;
 before(async () => {
@@ -17,8 +17,6 @@ after(async () => {
   await pool.end();
 });
 
-// Turn a Set-Cookie response header into the `sid=...` pair a browser would send back.
-const cookieFrom = (res) => res.headers.get('set-cookie').split(';')[0];
 const me = (cookie) =>
   fetch(`${server.url}/api/me`, { headers: cookie ? { cookie } : {} });
 const demoLogin = () => fetch(`${server.url}/api/auth/demo`, { method: 'POST' });
