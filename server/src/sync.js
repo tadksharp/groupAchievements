@@ -1,28 +1,10 @@
 // Copies Steam data into Postgres: syncLibrary (profile, owned games, playtime) and syncGame (one game's
 // achievements and the player's unlocks). Knows SQL and steamApi.js, nothing about Express.
-import { pool } from './db.js';
+import { pool, inTransaction } from './db.js';
 import { getPlayerSummary, getOwnedGames, getGameSchema, getGlobalPercentages, getPlayerAchievements } from './steamApi.js';
 
 // Cut to n characters (not UTF-16 units, so an emoji is never split in half) to satisfy the schema's length CHECKs.
 const cut = (text, n) => [...String(text ?? '')].slice(0, n).join('');
-
-// Run fn(client) as one transaction on one connection: everything commits together or not at all.
-// Steam is always called before this, so a slow Steam never keeps a connection or transaction open.
-async function inTransaction(fn) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await fn(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (err) {
-    // If the connection already dropped, ROLLBACK fails too; that must not hide the original error.
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
-  }
-}
 
 export async function syncLibrary(user, fetchImpl) {
   const [summary, owned] = await Promise.all([

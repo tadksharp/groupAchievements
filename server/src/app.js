@@ -4,6 +4,7 @@ import { loadUser } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
 import syncRouter from './routes/sync.js';
 import gamesRouter from './routes/games.js';
+import challengesRouter from './routes/challenges.js';
 
 const app = express();
 app.disable('x-powered-by'); // do not advertise the framework
@@ -19,6 +20,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api', authRouter);
 app.use('/api', syncRouter);
 app.use('/api', gamesRouter);
+app.use('/api', challengesRouter);
 
 // Anything else under /api is unknown: answer with JSON, not Express's HTML page.
 app.use('/api', (req, res) => {

@@ -61,6 +61,11 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `POST /api/sync/:appId` | Signed in, Steam users only: copies one owned game's achievements and your unlocks |
 | `GET /api/games` | Signed in: your library as `{ librarySyncedAt, games }`, each game with playtime, achievement total and your unlocked count |
 | `GET /api/games/:appId` | Signed in: one owned game as `{ game, achievements }`, each achievement with rarity (`globalPct`, null if unknown) and whether you unlocked it; 404 if the game is not in your library |
+| `POST /api/challenges` | Signed in: creates a challenge (`name` required; `quote`, `difficulty`, `isPublic`, `tags` optional); answers 201 `{ challenge }` |
+| `GET /api/challenges/mine` | Signed in: your challenges as `{ challenges }` (id, name, quote, difficulty, isPublic, tags, itemCount, updatedAt), most recently updated first |
+| `GET /api/challenges/:id` | Signed in: one challenge as `{ challenge }` with its tags, creator name, `isOwner` and ordered `items` (achievement, game, rarity, and whether you unlocked it) |
+| `PATCH /api/challenges/:id` | Signed in, creator only: changes only the fields sent (sending `tags` replaces the whole tag list); answers `{ challenge }` |
+| `DELETE /api/challenges/:id` | Signed in, creator only: deletes the challenge with its items, tags and participants; answers `{ ok: true }` |
 
 ### Steam sync
 
@@ -74,6 +79,14 @@ A private profile does not crash anything: the sync answers 200 with `isPrivate:
 The Library page (`/library`) lists every owned game as a card: icon, playtime, and an achievement progress bar (`12 / 51 (24%)`), or "Not synced yet" / "No achievements". A filter box searches by name and a menu sorts by name, most played, or highest/lowest completion.
 
 Steam users get two buttons. **Sync library** fetches the owned-games list. **Sync achievements** syncs every played game one request at a time (never-synced games first), shows "Syncing 3 of 41: Portal 2", and has a **Stop** button; each card also has its own **Sync** button. If Steam hides the games list or achievements because the profile is private, the page says to set Game details to Public in Steam privacy settings. The demo account sees a note instead of the buttons until seed data exists.
+
+### Challenges
+
+A challenge is a named, ordered list of achievements (from any game) with a quote, a difficulty and tags, made by one user. It is private until the creator sets `isPublic`.
+
+Visibility rule, the same for every route with a challenge id: a challenge that does not exist, or is private and someone else's, answers 404 "Challenge not found" (it looks like it does not exist). A public challenge of someone else can be read, but changing or deleting it answers 403 "You can only change your own challenges". The demo user can create and edit challenges like anyone else.
+
+Input limits (checked in `server/src/challengeInput.js`, and again by database constraints): name 1 to 100 characters; quote up to 280 (default empty); difficulty a whole number 1 to 5 (default 3); `isPublic` true or false (default false); up to 10 tags, each 1 to 30 characters of letters, numbers and hyphens, stored lowercase without duplicates. Items hold at most 100 achievements, each with a note of up to 500 characters.
 
 ## Schema
 

@@ -19,3 +19,21 @@ pool.on('error', (err) => console.error('Idle database connection failed:', err.
 export function query(text, params) {
   return pool.query(text, params);
 }
+
+// Run fn(client) as one transaction on one connection: everything commits together or not at all.
+// Steam is always called before this, so a slow Steam never keeps a connection or transaction open.
+export async function inTransaction(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    // If the connection already dropped, ROLLBACK fails too; that must not hide the original error.
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
