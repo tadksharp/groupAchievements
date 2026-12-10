@@ -64,9 +64,15 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 ### Steam sync
 
 `POST /api/sync` calls `GetPlayerSummaries` (name and avatar) and `GetOwnedGames` (games, icons, playtime) and stores them in `users`, `games` and `user_games`. `POST /api/sync/:appId` then calls `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp` and `GetPlayerAchievements` for that one game and stores `achievements` and `user_achievements`.
-Each game is its own request because a serverless function has a time limit, and syncing a whole library in one call could exceed it. The Library page (task 4) is meant to call it once per game.
+Each game is its own request because a serverless function has a time limit, and syncing a whole library in one call could exceed it. The Library page calls it once per game.
 A private profile does not crash anything: the sync answers 200 with `isPrivate: true`, deletes nothing, and the page explains how to make the profile public. Syncing twice never duplicates rows.
 `STEAM_API_KEY` is required and is read only on the server; it is never sent to the browser. Without it, sync answers 503. The demo account cannot sync (it has no SteamID).
+
+### Library view
+
+The Library page (`/library`) lists every owned game as a card: icon, playtime, and an achievement progress bar (`12 / 51 (24%)`), or "Not synced yet" / "No achievements". A filter box searches by name and a menu sorts by name, most played, or highest/lowest completion.
+
+Steam users get two buttons. **Sync library** fetches the owned-games list. **Sync achievements** syncs every played game one request at a time (never-synced games first), shows "Syncing 3 of 41: Portal 2", and has a **Stop** button; each card also has its own **Sync** button. If Steam hides the games list or achievements because the profile is private, the page says to set Game details to Public in Steam privacy settings. The demo account sees a note instead of the buttons until seed data exists.
 
 ## Schema
 

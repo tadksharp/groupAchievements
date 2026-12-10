@@ -29,8 +29,19 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
+  // Re-ask the server who we are. A page calls this when an API answer is 401 (session expired):
+  // user becomes null, so RequireAuth sends the visitor back to the landing page.
+  async function refresh() {
+    try {
+      const data = await api('/me');
+      setUser(data.user);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, error, loginDemo, logout }}>
+    <AuthContext.Provider value={{ user, loading, error, loginDemo, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );
