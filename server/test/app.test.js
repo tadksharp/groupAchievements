@@ -23,6 +23,12 @@ test('unknown /api path returns JSON 404', async () => {
   assert.deepEqual(await res.json(), { error: 'Not found' });
 });
 
+test('a malformed percent-escape in a URL is a JSON 400', async () => {
+  const res = await fetch(`${server.url}/api/sync/%E0%A4%A`);
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { error: 'Bad request' });
+});
+
 test('malformed JSON body returns JSON 400', async () => {
   const res = await fetch(`${server.url}/api/health`, {
     method: 'POST',

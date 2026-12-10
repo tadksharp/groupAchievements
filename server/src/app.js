@@ -2,6 +2,7 @@
 import express from 'express';
 import { loadUser } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
+import syncRouter from './routes/sync.js';
 
 const app = express();
 app.disable('x-powered-by'); // do not advertise the framework
@@ -15,6 +16,7 @@ app.get('/api/health', (req, res) => {
 
 // ---- Mount routers here (above the 404 handler) ----
 app.use('/api', authRouter);
+app.use('/api', syncRouter);
 
 // Anything else under /api is unknown: answer with JSON, not Express's HTML page.
 app.use('/api', (req, res) => {
@@ -25,6 +27,10 @@ app.use('/api', (req, res) => {
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Request body is not valid JSON' });
+  }
+  // Express gives client mistakes (bad percent-escape in a URL, oversized body) a 4xx status. Not our bug: no log.
+  if (Number.isInteger(err.status) && err.status >= 400 && err.status <= 499) {
+    return res.status(err.status).json({ error: 'Bad request' });
   }
   // Log details on the server only; never leak err.message to the client.
   console.error(err);
