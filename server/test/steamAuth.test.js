@@ -66,10 +66,16 @@ test('a verified return creates the user, sets the cookie, redirects to /library
 
 test('a second login for the same SteamID reuses the user row', async () => {
   steamSays('is_valid:true\n');
-  await get(returnPath());
-  const before = await userCount();
-  await get(returnPath());
-  assert.equal(await userCount(), before);
+  const ids = [];
+  for (let i = 0; i < 2; i++) {
+    const res = await get(returnPath());
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('location'), `${appUrl}/library`);
+    const { user } = await (await get('/api/me', { cookie: cookieFrom(res) })).json();
+    ids.push(user.id);
+  }
+  assert.equal(ids[0], ids[1]);
+  assert.equal(await userCount(), 1);
 });
 
 test('a rejected return redirects to /?error=steam_login_failed with no cookie and no user row', async () => {
