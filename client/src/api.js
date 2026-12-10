@@ -22,10 +22,12 @@ export async function api(path, { method = 'GET', body } = {}) {
     throw new ApiError('Could not reach the server', 0);
   }
 
-  // A response that is not JSON (for example a proxy error page) becomes an empty object.
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
+    // Our API always answers JSON, so a non-JSON error came from something in front of it
+    // (the dev proxy or the host) because the API itself was unreachable.
+    if (data === null) throw new ApiError('Could not reach the server', res.status);
     throw new ApiError(data.error ?? 'Request failed', res.status);
   }
-  return data;
+  return data ?? {};
 }
