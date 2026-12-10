@@ -1,0 +1,30 @@
+// Builds the Express app (no listen). dev.js and Vercel's index.js both import this.
+import express from 'express';
+
+const app = express();
+app.disable('x-powered-by'); // do not advertise the framework
+
+app.use(express.json());
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true });
+});
+
+// ---- Mount routers here (above the 404 handler) ----
+
+// Anything else under /api is unknown: answer with JSON, not Express's HTML page.
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
+// Express recognizes error handlers by their four arguments, so `next` must stay.
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Request body is not valid JSON' });
+  }
+  // Log details on the server only; never leak err.message to the client.
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong' });
+});
+
+export default app;

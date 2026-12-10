@@ -1,0 +1,7 @@
+// Local entry point: runs the Express app on a port (Vercel does this for us in production).
+import app from './src/app.js';
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+  console.log(`API listening on http://localhost:${port}`);
+});
