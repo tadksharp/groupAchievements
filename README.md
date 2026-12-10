@@ -65,6 +65,7 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `GET /api/challenges/mine` | Signed in: your challenges as `{ challenges }` (id, name, quote, difficulty, isPublic, tags, itemCount, updatedAt), most recently updated first |
 | `GET /api/challenges/:id` | Signed in: one challenge as `{ challenge }` with its tags, creator name, `isOwner` and ordered `items` (achievement, game, rarity, and whether you unlocked it) |
 | `PATCH /api/challenges/:id` | Signed in, creator only: changes only the fields sent (sending `tags` replaces the whole tag list); answers `{ challenge }` |
+| `PUT /api/challenges/:id/items` | Signed in, creator only: body `{ items: [{ achievementId, note }] }` replaces the whole ordered list (array order is the order; `[]` clears it); at most 100 items, notes up to 500 characters, no repeats; every achievement must come from a game in your library; answers `{ challenge }` |
 | `DELETE /api/challenges/:id` | Signed in, creator only: deletes the challenge with its items, tags and participants; answers `{ ok: true }` |
 
 ### Steam sync
@@ -83,6 +84,8 @@ Steam users get two buttons. **Sync library** fetches the owned-games list. **Sy
 ### Challenges
 
 A challenge is a named, ordered list of achievements (from any game) with a quote, a difficulty and tags, made by one user. It is private until the creator sets `isPublic`.
+
+Saving a challenge's items replaces the whole list in one database transaction: the challenge row is locked (`SELECT ... FOR UPDATE`), the requested achievements are checked against your library (a mod's achievements count when you own its parent game), the old rows are deleted and the new ones inserted with `position` = index. The row lock makes two saves of the same challenge run one after the other, so they cannot collide on the unique constraints; if any check fails nothing changes.
 
 Visibility rule, the same for every route with a challenge id: a challenge that does not exist, or is private and someone else's, answers 404 "Challenge not found" (it looks like it does not exist). A public challenge of someone else can be read, but changing or deleting it answers 403 "You can only change your own challenges". The demo user can create and edit challenges like anyone else.
 

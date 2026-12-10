@@ -1,57 +1,14 @@
-// /api/challenges: create, list mine, read, update and delete a challenge. Items are replaced elsewhere (PUT items).
+// /api/challenges: create, list mine, read, update and delete a challenge. PUT items replaces the ordered achievement list.
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { query, inTransaction } from '../db.js';
+import {
+  MINE_SQL, CHALLENGE_SQL, INSERT_SQL, UPDATE_SQL, INSERT_TAGS_SQL, LOCK_SQL, ALLOWED_SQL, INSERT_ITEMS_SQL, toChallenge,
+} from '../challengeQueries.js';
 import { parseId } from '../ids.js';
-import { parseChallengeFields } from '../challengeInput.js';
+import { parseChallengeFields, parseItems } from '../challengeInput.js';
 
 const router = Router();
-
-const MINE_SQL = `
-SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
-       -- subqueries instead of two JOINs: joining tags AND items would repeat every item once per tag
-       (SELECT count(*)::int FROM challenge_items ci WHERE ci.challenge_id = c.id) AS item_count,
-       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags
-  FROM challenges c
- WHERE c.creator_id = $1
- ORDER BY c.updated_at DESC, c.id DESC`;
-
-const CHALLENGE_SQL = `
-SELECT c.id, c.creator_id, c.name, c.quote, c.difficulty, c.is_public, c.created_at, c.updated_at,
-       u.display_name AS creator_name,
-       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags
-  FROM challenges c
-  JOIN users u ON u.id = c.creator_id
- WHERE c.id = $1`;
-
-const ITEMS_SQL = `
-SELECT ci.achievement_id, ci.position, ci.note,
-       a.name, a.description, a.icon_url, a.hidden, a.global_pct,
-       (ua.user_id IS NOT NULL) AS unlocked,
-       g.name AS game_name, g.steam_appid AS game_appid, g.icon_url AS game_icon_url
-  FROM challenge_items ci
-  JOIN achievements a ON a.id = ci.achievement_id
-  JOIN games g ON g.id = a.game_id
-  -- the viewer's id is in the ON clause so achievements they have not unlocked keep their row
-  LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.user_id = $2
- WHERE ci.challenge_id = $1
- ORDER BY ci.position`;
-
-// A new row gets every field (the defaults were filled in by parseChallengeFields).
-const INSERT_SQL = `
-INSERT INTO challenges (creator_id, name, quote, difficulty, is_public)
-VALUES ($1, $2, $3, $4, $5) RETURNING id`;
-
-// COALESCE($n, column): a field the client did not send is passed as null and keeps its stored value.
-// (false and '' are not null, so they still overwrite.) updated_at always moves forward.
-const UPDATE_SQL = `
-UPDATE challenges
-   SET name = COALESCE($2, name), quote = COALESCE($3, quote), difficulty = COALESCE($4, difficulty),
-       is_public = COALESCE($5, is_public), updated_at = now()
- WHERE id = $1`;
-
-// unnest turns the tag array into one row per tag.
-const INSERT_TAGS_SQL = 'INSERT INTO challenge_tags (challenge_id, tag) SELECT $1, unnest($2::text[])';
 
 // The one visibility rule, used by every route with a challenge id (and by the items route).
 // Returns { row } (the challenge, with creator_id) when the viewer may proceed, else { status, error }.
@@ -64,38 +21,6 @@ export async function findChallengeFor(id, viewerId, { forWrite }) {
   if (!row || (!row.is_public && !isOwner)) return { status: 404, error: 'Challenge not found' };
   if (forWrite && !isOwner) return { status: 403, error: 'You can only change your own challenges' };
   return { row };
-}
-
-// Database row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH.
-async function toChallenge(row, viewerId) {
-  const items = await query(ITEMS_SQL, [row.id, viewerId]);
-  return {
-    id: row.id,
-    name: row.name,
-    quote: row.quote,
-    difficulty: row.difficulty,
-    isPublic: row.is_public,
-    tags: row.tags,
-    creatorName: row.creator_name,
-    isOwner: row.creator_id === viewerId,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    items: items.rows.map((i) => ({
-      achievementId: i.achievement_id,
-      position: i.position,
-      note: i.note,
-      name: i.name,
-      description: i.description,
-      iconUrl: i.icon_url,
-      hidden: i.hidden,
-      // pg returns NUMERIC as a string, so convert; keep null when the rarity is unknown
-      globalPct: i.global_pct === null ? null : Number(i.global_pct),
-      unlocked: i.unlocked,
-      gameName: i.game_name,
-      gameAppId: i.game_appid,
-      gameIconUrl: i.game_icon_url,
-    })),
-  };
 }
 
 // Re-reads a challenge after a write so the response has exactly the same shape as GET.
@@ -158,6 +83,45 @@ router.patch('/challenges/:id', requireUser, async (req, res) => {
       await client.query(INSERT_TAGS_SQL, [id, fields.tags]);
     }
   });
+  await sendChallenge(res, 200, id, req.user.id);
+});
+
+// Thrown inside the transaction so it rolls back; the route turns it into a JSON error.
+class SaveRefused extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+router.put('/challenges/:id/items', requireUser, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) return res.status(400).json({ error: 'Invalid challenge id' });
+  const { items, error } = parseItems(req.body);
+  if (error) return res.status(400).json({ error });
+  const found = await findChallengeFor(id, req.user.id, { forWrite: true });
+  if (found.error) return res.status(found.status).json({ error: found.error });
+
+  const achievementIds = items.map((i) => i.achievementId);
+  const notes = items.map((i) => i.note);
+  try {
+    // The whole list is replaced in one transaction: it is saved completely or not at all.
+    await inTransaction(async (client) => {
+      const locked = await client.query(LOCK_SQL, [id]);
+      // The challenge may have been deleted by another request since the ownership check.
+      if (locked.rowCount === 0) throw new SaveRefused(404, 'Challenge not found');
+      const allowed = await client.query(ALLOWED_SQL, [req.user.id, achievementIds]);
+      if (allowed.rowCount !== achievementIds.length) {
+        throw new SaveRefused(400, 'Every achievement must come from a game in your library');
+      }
+      await client.query('DELETE FROM challenge_items WHERE challenge_id = $1', [id]);
+      await client.query(INSERT_ITEMS_SQL, [id, achievementIds, notes]);
+      await client.query('UPDATE challenges SET updated_at = now() WHERE id = $1', [id]);
+    });
+  } catch (err) {
+    if (err instanceof SaveRefused) return res.status(err.status).json({ error: err.message });
+    throw err;
+  }
   await sendChallenge(res, 200, id, req.user.id);
 });
 

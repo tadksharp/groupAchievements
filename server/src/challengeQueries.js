@@ -1,0 +1,99 @@
+// Every SQL statement for /api/challenges, plus the row-to-JSON mapping (toChallenge), kept out of the route file.
+import { query } from './db.js';
+
+export const MINE_SQL = `
+SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
+       -- subqueries instead of two JOINs: joining tags AND items would repeat every item once per tag
+       (SELECT count(*)::int FROM challenge_items ci WHERE ci.challenge_id = c.id) AS item_count,
+       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags
+  FROM challenges c
+ WHERE c.creator_id = $1
+ ORDER BY c.updated_at DESC, c.id DESC`;
+
+export const CHALLENGE_SQL = `
+SELECT c.id, c.creator_id, c.name, c.quote, c.difficulty, c.is_public, c.created_at, c.updated_at,
+       u.display_name AS creator_name,
+       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags
+  FROM challenges c
+  JOIN users u ON u.id = c.creator_id
+ WHERE c.id = $1`;
+
+export const ITEMS_SQL = `
+SELECT ci.achievement_id, ci.position, ci.note,
+       a.name, a.description, a.icon_url, a.hidden, a.global_pct,
+       (ua.user_id IS NOT NULL) AS unlocked,
+       g.name AS game_name, g.steam_appid AS game_appid, g.icon_url AS game_icon_url
+  FROM challenge_items ci
+  JOIN achievements a ON a.id = ci.achievement_id
+  JOIN games g ON g.id = a.game_id
+  -- the viewer's id is in the ON clause so achievements they have not unlocked keep their row
+  LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.user_id = $2
+ WHERE ci.challenge_id = $1
+ ORDER BY ci.position`;
+
+// A new row gets every field (the defaults were filled in by parseChallengeFields).
+export const INSERT_SQL = `
+INSERT INTO challenges (creator_id, name, quote, difficulty, is_public)
+VALUES ($1, $2, $3, $4, $5) RETURNING id`;
+
+// COALESCE($n, column): a field the client did not send is passed as null and keeps its stored value.
+// (false and '' are not null, so they still overwrite.) updated_at always moves forward.
+export const UPDATE_SQL = `
+UPDATE challenges
+   SET name = COALESCE($2, name), quote = COALESCE($3, quote), difficulty = COALESCE($4, difficulty),
+       is_public = COALESCE($5, is_public), updated_at = now()
+ WHERE id = $1`;
+
+// unnest turns the tag array into one row per tag.
+export const INSERT_TAGS_SQL = 'INSERT INTO challenge_tags (challenge_id, tag) SELECT $1, unnest($2::text[])';
+
+// Database row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH.
+export async function toChallenge(row, viewerId) {
+  const items = await query(ITEMS_SQL, [row.id, viewerId]);
+  return {
+    id: row.id,
+    name: row.name,
+    quote: row.quote,
+    difficulty: row.difficulty,
+    isPublic: row.is_public,
+    tags: row.tags,
+    creatorName: row.creator_name,
+    isOwner: row.creator_id === viewerId,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    items: items.rows.map((i) => ({
+      achievementId: i.achievement_id,
+      position: i.position,
+      note: i.note,
+      name: i.name,
+      description: i.description,
+      iconUrl: i.icon_url,
+      hidden: i.hidden,
+      // pg returns NUMERIC as a string, so convert; keep null when the rarity is unknown
+      globalPct: i.global_pct === null ? null : Number(i.global_pct),
+      unlocked: i.unlocked,
+      gameName: i.game_name,
+      gameAppId: i.game_appid,
+      gameIconUrl: i.game_icon_url,
+    })),
+  };
+}
+
+// Lock the challenge row so two saves of the same challenge run one after the other.
+// Without this, both could delete the old list and then both insert, and the second would hit the unique constraint.
+export const LOCK_SQL = 'SELECT id FROM challenges WHERE id = $1 FOR UPDATE';
+
+// Which of the requested achievements may this user use? Only those from a game in their library.
+export const ALLOWED_SQL = `
+SELECT a.id
+  FROM achievements a
+  JOIN games g ON g.id = a.game_id
+  -- a mod's achievements belong to the mod's own game row; the player owns its parent Steam game
+  JOIN user_games ug ON ug.user_id = $1 AND ug.game_id = COALESCE(g.parent_game_id, g.id)
+ WHERE a.id = ANY($2::int[])`;
+
+// WITH ORDINALITY numbers the array elements 1, 2, 3... in order, so position = index.
+export const INSERT_ITEMS_SQL = `
+INSERT INTO challenge_items (challenge_id, achievement_id, position, note)
+SELECT $1, t.achievement_id, t.ord - 1, t.note
+  FROM unnest($2::int[], $3::text[]) WITH ORDINALITY AS t(achievement_id, note, ord)`;
