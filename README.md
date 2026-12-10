@@ -60,17 +60,17 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 
 ## Schema
 
-Defined in `server/migrations/001_initial_schema.sql`.
+Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_integrity_and_sync_columns.sql`.
 
-- `users`: Steam accounts and the one demo account. `steam_id` unique, 17 digits; only the demo user may lack one.
+- `users`: Steam accounts and the one demo account. `steam_id` unique, 17 digits; only the demo user may lack one. `library_synced_at` is when the owned-games list was last fetched from Steam (NULL = never).
 - `sessions`: server-side login sessions. Primary key is a hash of the cookie id; cascades with the user.
 - `games`: Steam games and mod games (`kind`). A steam game needs `steam_appid`; a mod game needs `parent_game_id`.
 - `mods`: a mod and its author; one-to-one with its `games` row (`game_id` unique).
 - `api_keys`: mod API keys, stored as a unique SHA-256 hash; `revoked_at` revokes.
 - `link_tokens`: tokens linking a player to a mod, hashed and revocable.
-- `achievements`: Steam and mod achievements together. `source` is `steam` or `mod`; unique on (`game_id`, `api_name`).
+- `achievements`: Steam and mod achievements together. `source` is `steam` or `mod`; unique on (`game_id`, `api_name`). `source` must match the game's `kind`, enforced by a composite foreign key (`game_id`, `source`) to `games (id, kind)`. `global_pct` has three decimals.
 - `user_games`: games a user owns, with playtime (>= 0). Primary key (`user_id`, `game_id`).
-- `user_achievements`: unlocks. Primary key (`user_id`, `achievement_id`), so repeat unlocks are no-ops with `ON CONFLICT DO NOTHING`.
+- `user_achievements`: unlocks. Primary key (`user_id`, `achievement_id`), so repeat unlocks are no-ops with `ON CONFLICT DO NOTHING`. `unlocked_at` NULL means unlocked, time unknown.
 - `challenges`: a user's challenge. Difficulty 1-5, quote up to 280 characters.
 - `challenge_items`: achievements in a challenge, ordered by `position`. Unique per achievement and per position (position check is deferred so reorders can swap).
 - `challenge_tags`: lowercase tags, 1-30 characters.
@@ -78,4 +78,4 @@ Defined in `server/migrations/001_initial_schema.sql`.
 
 ### Migrations
 
-Migrations are numbered `.sql` files in `server/migrations/`. `npm run migrate` applies each new one in a transaction and records it in `schema_migrations`. Never edit a migration after it has run; add a new numbered file instead.
+Migrations are numbered `.sql` files in `server/migrations/`. `npm run migrate` applies each new one in a transaction and records it in `schema_migrations`. Never edit a migration after it has run; add a new numbered file instead. Applied so far: 001 (initial schema), 002 (source integrity and sync columns).

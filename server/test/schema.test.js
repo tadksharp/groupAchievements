@@ -26,7 +26,7 @@ async function makeAchievement(gameId, apiName = 'ACH_1') {
   return rows[0].id;
 }
 
-test('all 13 app tables exist', async () => {
+test('all 13 app tables (plus schema_migrations) exist', async () => {
   const { rows } = await q("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
   assert.deepEqual(rows.map((r) => r.table_name), [
     'achievements', 'api_keys', 'challenge_items', 'challenge_participants', 'challenge_tags',
@@ -108,4 +108,47 @@ test('challenge_tags rejects uppercase tags', async () => {
   const userId = await makeUser('76561198000000006');
   const { rows } = await q("INSERT INTO challenges (creator_id, name) VALUES ($1, 'C') RETURNING id", [userId]);
   await assert.rejects(q("INSERT INTO challenge_tags (challenge_id, tag) VALUES ($1, 'Speedrun')", [rows[0].id]), code('23514'));
+});
+
+test('an achievement source must match its game kind', async () => {
+  const steamGame = await makeGame(60);
+  const { rows } = await q("INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, 'M') RETURNING id", [steamGame]);
+  const modGame = rows[0].id;
+  const sql = "INSERT INTO achievements (game_id, source, api_name, name) VALUES ($1, $2, 'MATCH', 'A')";
+  await assert.rejects(q(sql, [steamGame, 'mod']), code('23503'));
+  await assert.rejects(q(sql, [modGame, 'steam']), code('23503'));
+  await q(sql, [steamGame, 'steam']);
+  await q(sql, [modGame, 'mod']);
+});
+
+test('user_achievements.unlocked_at may be NULL (unlocked, time unknown)', async () => {
+  const userId = await makeUser('76561198000000007');
+  const gameId = await makeGame(70);
+  const a1 = await makeAchievement(gameId, 'N1');
+  const a2 = await makeAchievement(gameId, 'N2');
+  await q('INSERT INTO user_achievements (user_id, achievement_id, unlocked_at) VALUES ($1, $2, NULL)', [userId, a1]);
+  await q('INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, $2)', [userId, a2]);
+  const { rows } = await q('SELECT achievement_id, unlocked_at FROM user_achievements WHERE user_id = $1', [userId]);
+  const byId = Object.fromEntries(rows.map((r) => [r.achievement_id, r.unlocked_at]));
+  assert.equal(byId[a1], null);
+  assert.ok(byId[a2] instanceof Date);
+});
+
+test('global_pct keeps three decimals', async () => {
+  const gameId = await makeGame(80);
+  const { rows } = await q(
+    "INSERT INTO achievements (game_id, source, api_name, name, global_pct) VALUES ($1, 'steam', 'P1', 'A', 0.004) RETURNING global_pct",
+    [gameId],
+  );
+  assert.equal(rows[0].global_pct, '0.004');
+  await assert.rejects(
+    q("INSERT INTO achievements (game_id, source, api_name, name, global_pct) VALUES ($1, 'steam', 'P2', 'A', 100.001)", [gameId]),
+    code('23514'),
+  );
+});
+
+test('users.library_synced_at exists and defaults to NULL', async () => {
+  const userId = await makeUser('76561198000000008');
+  const { rows } = await q('SELECT library_synced_at FROM users WHERE id = $1', [userId]);
+  assert.equal(rows[0].library_synced_at, null);
 });
