@@ -9,6 +9,9 @@ try {
   // No .env file: fine.
 }
 
+// On Vercel a missing APP_URL would silently give an insecure cookie and Steam redirects to localhost.
+if (process.env.VERCEL && !process.env.APP_URL) throw new Error('APP_URL is not set');
+
 // Remove a trailing slash so we can safely append paths like `${appUrl}/api/...`.
 const appUrl = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
 

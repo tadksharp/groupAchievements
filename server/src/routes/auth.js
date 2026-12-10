@@ -1,17 +1,23 @@
 // Session routes: demo login, Steam login, "who am I", and logout.
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { config } from '../env.js';
 import { buildLoginUrl, verifyAssertion } from '../steamOpenId.js';
 import { query } from '../db.js';
-import { clearedSessionCookie, sessionCookie } from '../cookies.js';
+import {
+  clearedSessionCookie, clearedStateCookie, parseCookies, sessionCookie, stateCookie, STATE_COOKIE,
+} from '../cookies.js';
 import { createSession, deleteSession, toUser, SESSION_TTL_SECONDS } from '../sessions.js';
 
 const router = Router();
 
 // Create a session for the user and set the cookie on the response.
-export async function startSession(res, userId) {
+// append (not setHeader) so other Set-Cookie headers on the same response survive.
+export async function startSession(req, res, userId) {
+  // Drop the session this browser already had, so an old cookie cannot stay valid after a new login.
+  if (req.sessionToken) await deleteSession(req.sessionToken);
   const token = await createSession(userId);
-  res.setHeader('Set-Cookie', sessionCookie(token, SESSION_TTL_SECONDS));
+  res.append('Set-Cookie', sessionCookie(token, SESSION_TTL_SECONDS));
 }
 
 // The unique partial index users_single_demo allows only one demo row, so this is an
@@ -23,19 +29,25 @@ router.post('/auth/demo', async (req, res) => {
      DO UPDATE SET display_name = users.display_name
      RETURNING id, steam_id, display_name, avatar_url, is_demo`,
   );
-  await startSession(res, rows[0].id);
+  await startSession(req, res, rows[0].id);
   res.json({ user: toUser(rows[0]) });
 });
 
 // The two Steam routes answer with redirects, not JSON: the browser navigates to them
 // directly and Steam sends it back, which is how OpenID works (the one exception to "JSON only").
 router.get('/auth/steam', (req, res) => {
-  res.redirect(buildLoginUrl(config.appUrl));
+  // Random per-login value, remembered in a cookie and echoed back inside Steam's signed return_to.
+  const state = crypto.randomBytes(16).toString('hex');
+  res.append('Set-Cookie', stateCookie(state));
+  res.redirect(buildLoginUrl(config.appUrl, state));
 });
 
 router.get('/auth/steam/return', async (req, res) => {
   const fetchImpl = req.app.get('steamFetch') ?? fetch; // tests swap in a fake Steam
-  const steamId = await verifyAssertion(req.query, { appUrl: config.appUrl, fetchImpl });
+  // The state is single use: whatever the outcome, the cookie is cleared.
+  const state = parseCookies(req.headers.cookie)[STATE_COOKIE];
+  res.append('Set-Cookie', clearedStateCookie());
+  const steamId = await verifyAssertion(req.query, { appUrl: config.appUrl, state, fetchImpl });
   if (!steamId) return res.redirect(`${config.appUrl}/?error=steam_login_failed`);
 
   // The no-op DO UPDATE makes RETURNING give back the id for an existing row too.
@@ -45,7 +57,7 @@ router.get('/auth/steam/return', async (req, res) => {
      RETURNING id`,
     [steamId, `Steam user ${steamId.slice(-4)}`],
   );
-  await startSession(res, rows[0].id);
+  await startSession(req, res, rows[0].id);
   res.redirect(`${config.appUrl}/library`);
 });
 

@@ -91,6 +91,22 @@ test('an expired session is treated as signed out', async () => {
   assert.deepEqual(await (await me(cookie)).json(), { user: null });
 });
 
+test('signing in again deletes the previous session', async () => {
+  const first = cookieFrom(await demoLogin());
+  const second = await fetch(`${server.url}/api/auth/demo`, { method: 'POST', headers: { cookie: first } });
+  assert.equal(second.status, 200);
+  assert.deepEqual(await (await me(first)).json(), { user: null });
+  assert.equal((await (await me(cookieFrom(second))).json()).user.isDemo, true);
+});
+
+test('signing in removes expired sessions', async () => {
+  await demoLogin();
+  await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second'");
+  await demoLogin();
+  const { rows } = await pool.query('SELECT count(*)::int AS n FROM sessions WHERE expires_at <= now()');
+  assert.equal(rows[0].n, 0);
+});
+
 test('requireUser answers 401 JSON when signed out', async () => {
   const tiny = express();
   tiny.use(loadUser);

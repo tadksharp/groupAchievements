@@ -5,8 +5,9 @@ import { config } from './env.js';
 
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
-// The table stores HMAC(secret, token), not the token. Someone who reads the sessions
-// table (backup, SQL injection) still cannot build a valid cookie without SESSION_SECRET.
+// The cookie holds a random 256-bit token; the table stores only an HMAC of it keyed with
+// SESSION_SECRET. Reading the table does not reveal usable cookies, and someone who can write
+// to the table still cannot forge a session without the secret. Rotating the secret signs everyone out.
 function hashToken(token) {
   if (!config.sessionSecret) throw new Error('SESSION_SECRET is not set');
   return crypto.createHmac('sha256', config.sessionSecret).update(token).digest('hex');
@@ -15,6 +16,8 @@ function hashToken(token) {
 // Returns the plaintext token; it goes into the cookie and is never stored.
 export async function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
+  // Cheap housekeeping on login instead of a cron job, which serverless does not have.
+  await query('DELETE FROM sessions WHERE expires_at <= now()');
   await query(
     `INSERT INTO sessions (id_hash, user_id, expires_at)
      VALUES ($1, $2, now() + make_interval(secs => $3))`,

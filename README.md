@@ -4,7 +4,7 @@ A web app where players sync their Steam achievements and build shareable challe
 
 ## Prerequisites
 
-- Node 22+
+- Node 22 or newer (developed on Node 26)
 - PostgreSQL
 
 ## Setup
@@ -40,12 +40,14 @@ A web app where players sync their Steam achievements and build shareable challe
 ## Signing in
 
 - **Steam**: the "Sign in with Steam" link goes to `/api/auth/steam`, which sends the browser to Steam's OpenID 2.0 page. Steam sends it back to `/api/auth/steam/return`; the server checks the response with Steam (`check_authentication`), creates a session, and redirects to `/library`. On failure you land on `/?error=steam_login_failed`.
-- **Demo**: "Try the demo account" calls `POST /api/auth/demo` and signs in as the seeded "Demo Player" without Steam.
+- **Demo**: "Try the demo account" calls `POST /api/auth/demo` and signs in as "Demo Player" without Steam. That user is created on the first demo login (seed data arrives in build step 6).
 - The session is an httpOnly cookie holding a random id; the client asks `GET /api/me` on page load to learn who is signed in. "Sign out" calls `POST /api/auth/logout`.
+
+**Security notes**: sessions live in Postgres and only an HMAC of the cookie value is stored. The cookie is httpOnly and SameSite=Lax (Secure when `APP_URL` is https). Steam assertions are verified with `check_authentication`. A short-lived `steam_state` cookie ties the Steam return to the browser that started the login, so a captured return URL cannot sign someone else in.
 
 ## API
 
-All responses are JSON. Errors look like `{ "error": "message" }`.
+All responses are JSON, and errors look like `{ "error": "message" }`. The exceptions are `GET /api/auth/steam` and `GET /api/auth/steam/return`, which answer with redirects because the browser navigates to them.
 
 | Route | What it does |
 | --- | --- |

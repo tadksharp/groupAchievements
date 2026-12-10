@@ -7,7 +7,14 @@ if (!config.databaseUrl) throw new Error('DATABASE_URL is not set');
 
 // A pg Pool opens no connection until the first query, so creating it at import is cheap.
 // Small max: each serverless instance gets its own pool, and Neon's pooler fans them in.
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  max: 5,
+  connectionTimeoutMillis: 10000, // fail fast with an error instead of hanging when the database is unreachable
+});
+
+// Neon closes idle connections; without this listener pg's 'error' event would crash the process.
+pool.on('error', (err) => console.error('Idle database connection failed:', err.message));
 
 export function query(text, params) {
   return pool.query(text, params);

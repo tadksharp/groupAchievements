@@ -5,6 +5,7 @@ import { STEAM_OPENID_URL, buildLoginUrl, returnToUrl, verifyAssertion } from '.
 
 const appUrl = 'http://localhost:5173';
 const STEAM_ID = '76561198000000001';
+const state = 'abc123state';
 
 // A complete, correct assertion as Steam would send it back to our return URL.
 function validParams() {
@@ -14,7 +15,7 @@ function validParams() {
     'openid.op_endpoint': STEAM_OPENID_URL,
     'openid.claimed_id': `https://steamcommunity.com/openid/id/${STEAM_ID}`,
     'openid.identity': `https://steamcommunity.com/openid/id/${STEAM_ID}`,
-    'openid.return_to': returnToUrl(appUrl),
+    'openid.return_to': returnToUrl(appUrl, state),
     'openid.response_nonce': '2026-12-10T00:00:00Zabc',
     'openid.assoc_handle': '1234567890',
     'openid.signed': 'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle',
@@ -36,12 +37,12 @@ function fakeFetch(body, status = 200) {
 const validReply = 'ns:http://specs.openid.net/auth/2.0\nis_valid:true\n';
 
 test('buildLoginUrl points at Steam with return_to and realm for this app', () => {
-  const url = new URL(buildLoginUrl(appUrl));
+  const url = new URL(buildLoginUrl(appUrl, state));
   assert.equal(`${url.origin}${url.pathname}`, STEAM_OPENID_URL);
   const p = url.searchParams;
   assert.equal(p.get('openid.ns'), 'http://specs.openid.net/auth/2.0');
   assert.equal(p.get('openid.mode'), 'checkid_setup');
-  assert.equal(p.get('openid.return_to'), `${appUrl}/api/auth/steam/return`);
+  assert.equal(p.get('openid.return_to'), `${appUrl}/api/auth/steam/return?state=${state}`);
   assert.equal(p.get('openid.realm'), appUrl);
   const select = 'http://specs.openid.net/auth/2.0/identifier_select';
   assert.equal(p.get('openid.identity'), select);
@@ -50,13 +51,13 @@ test('buildLoginUrl points at Steam with return_to and realm for this app', () =
 
 test('a valid assertion returns the SteamID', async () => {
   const fetchImpl = fakeFetch(validReply);
-  assert.equal(await verifyAssertion(validParams(), { appUrl, fetchImpl }), STEAM_ID);
+  assert.equal(await verifyAssertion(validParams(), { appUrl, state, fetchImpl }), STEAM_ID);
 });
 
 test('verification POSTs every param back with mode=check_authentication', async () => {
   const fetchImpl = fakeFetch(validReply);
   const params = validParams();
-  await verifyAssertion(params, { appUrl, fetchImpl });
+  await verifyAssertion(params, { appUrl, state, fetchImpl });
   assert.equal(fetchImpl.calls.length, 1);
   const { url, options } = fetchImpl.calls[0];
   assert.equal(url, STEAM_OPENID_URL);
@@ -71,25 +72,27 @@ test('verification POSTs every param back with mode=check_authentication', async
 
 test('rejects when Steam answers is_valid:false', async () => {
   const fetchImpl = fakeFetch('ns:http://specs.openid.net/auth/2.0\nis_valid:false\n');
-  assert.equal(await verifyAssertion(validParams(), { appUrl, fetchImpl }), null);
+  assert.equal(await verifyAssertion(validParams(), { appUrl, state, fetchImpl }), null);
 });
 
 test('rejects when Steam answers with a non-200 status', async () => {
   const fetchImpl = fakeFetch(validReply, 500);
-  assert.equal(await verifyAssertion(validParams(), { appUrl, fetchImpl }), null);
+  assert.equal(await verifyAssertion(validParams(), { appUrl, state, fetchImpl }), null);
 });
 
-test('rejects when fetch throws (Steam unreachable or timed out)', async () => {
+test('rejects when fetch throws (Steam unreachable or timed out)', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {}); // keep test output quiet
   const fetchImpl = async () => {
     throw new Error('network down');
   };
-  assert.equal(await verifyAssertion(validParams(), { appUrl, fetchImpl }), null);
+  assert.equal(await verifyAssertion(validParams(), { appUrl, state, fetchImpl }), null);
+  assert.equal(warn.mock.callCount(), 1);
 });
 
 // Run an altered assertion and check it is refused before Steam is ever asked.
 async function rejectedWithoutSteam(changes) {
   const fetchImpl = fakeFetch(validReply);
-  const result = await verifyAssertion({ ...validParams(), ...changes }, { appUrl, fetchImpl });
+  const result = await verifyAssertion({ ...validParams(), ...changes }, { appUrl, state, fetchImpl });
   assert.equal(result, null);
   assert.equal(fetchImpl.calls.length, 0);
 }
@@ -137,4 +140,16 @@ test('rejects mode=cancel', async () => {
 test('rejects array-valued params', async () => {
   const id = `https://steamcommunity.com/openid/id/${STEAM_ID}`;
   await rejectedWithoutSteam({ 'openid.claimed_id': [id, id] });
+});
+
+test('rejects when no state is given', async () => {
+  const fetchImpl = fakeFetch(validReply);
+  for (const missing of [undefined, '', 42]) {
+    assert.equal(await verifyAssertion(validParams(), { appUrl, state: missing, fetchImpl }), null);
+  }
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test('rejects when return_to carries a different state', async () => {
+  await rejectedWithoutSteam({ 'openid.return_to': returnToUrl(appUrl, 'other-state') });
 });
