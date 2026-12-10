@@ -1,16 +1,20 @@
 // Builds the Express app (no listen). dev.js and Vercel's index.js both import this.
 import express from 'express';
+import { loadUser } from './middleware/auth.js';
+import authRouter from './routes/auth.js';
 
 const app = express();
 app.disable('x-powered-by'); // do not advertise the framework
 
 app.use(express.json());
+app.use(loadUser); // sets req.user (or null) on every request
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true });
 });
 
 // ---- Mount routers here (above the 404 handler) ----
+app.use('/api', authRouter);
 
 // Anything else under /api is unknown: answer with JSON, not Express's HTML page.
 app.use('/api', (req, res) => {
