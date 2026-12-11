@@ -1,4 +1,4 @@
-// GET /api/games (library list with totals and unlock counts) and GET /api/games/:appId (one game with its achievements).
+// GET /api/games (library list with totals and unlock counts) and GET /api/games/:appId (one game with its Steam and mod achievements).
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { query } from '../db.js';
@@ -54,6 +54,20 @@ SELECT a.id, a.api_name, a.name, a.description, a.icon_url, a.hidden, a.global_p
  WHERE a.game_id = $2
  ORDER BY a.id`;
 
+// Detail page, query 3: the achievements of every mod of this game. The mod's own games row (m_game) points at this game via parent_game_id.
+const MOD_ACHIEVEMENTS_SQL = `
+SELECT a.id, a.api_name, a.name, a.icon_url, a.hidden, a.global_pct,
+       -- a hidden description stays secret from everyone but the author and players who unlocked it
+       CASE WHEN a.hidden AND m.author_id <> $1 AND ua.user_id IS NULL THEN '' ELSE a.description END AS description,
+       (ua.user_id IS NOT NULL) AS unlocked, ua.unlocked_at,
+       m.id AS mod_id, mg.name AS mod_name
+  FROM games mg
+  JOIN mods m ON m.game_id = mg.id
+  JOIN achievements a ON a.game_id = mg.id AND a.source = 'mod'
+  LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.user_id = $1
+ WHERE mg.parent_game_id = $2
+ ORDER BY lower(mg.name), m.id, a.id`;
+
 const toAchievement = (row) => ({
   id: row.id,
   apiName: row.api_name,
@@ -79,6 +93,9 @@ router.get('/games/:appId', requireUser, async (req, res) => {
   const achievementResult = await query(ACHIEVEMENTS_SQL, [req.user.id, row.id]);
   const achievements = achievementResult.rows.map(toAchievement);
 
+  const modResult = await query(MOD_ACHIEVEMENTS_SQL, [req.user.id, row.id]);
+  const modAchievements = modResult.rows.map((r) => ({ ...toAchievement(r), modId: r.mod_id, modName: r.mod_name }));
+
   res.json({
     game: {
       appId: row.steam_appid,
@@ -90,6 +107,7 @@ router.get('/games/:appId', requireUser, async (req, res) => {
       unlockedCount: achievements.filter((a) => a.unlocked).length,
     },
     achievements,
+    modAchievements,
   });
 });
 

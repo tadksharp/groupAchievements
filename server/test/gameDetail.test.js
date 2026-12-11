@@ -143,3 +143,78 @@ test('parseId accepts strict positive 32-bit integers only', () => {
   assert.equal(parseId('2147483647'), 2147483647);
   for (const bad of ['2147483648', '01', '1.5', '-1', '', '1e3']) assert.equal(parseId(bad), null, bad);
 });
+
+// A mod of `parentGameId`, written by `authorId`: its own games row (kind 'mod') plus the mods row. Returns { modId, gameId }.
+async function insertMod(authorId, parentGameId, name) {
+  const g = await pool.query(`INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, $2) RETURNING id`, [parentGameId, name]);
+  const m = await pool.query('INSERT INTO mods (author_id, game_id) VALUES ($1, $2) RETURNING id', [authorId, g.rows[0].id]);
+  return { modId: m.rows[0].id, gameId: g.rows[0].id };
+}
+async function insertModAchievement(gameId, apiName, extra = {}) {
+  const { rows } = await pool.query(
+    `INSERT INTO achievements (game_id, source, api_name, name, description, hidden) VALUES ($1, 'mod', $2, $3, $4, $5) RETURNING id`,
+    [gameId, apiName, extra.name ?? apiName, extra.description ?? '', extra.hidden ?? false],
+  );
+  return rows[0].id;
+}
+
+test('modAchievements is [] when the game has no mods', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  await own(me.userId, await insertGame(620, 'Portal 2'));
+  assert.deepEqual((await (await get(620, me.cookie)).json()).modAchievements, []);
+});
+
+test('modAchievements lists every mod of this game ordered by mod name then id, and skips other games', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const author = await createSteamUserSession('76561198000000002');
+  const game = await insertGame(620, 'Portal 2');
+  const other = await insertGame(730, 'CS');
+  await own(me.userId, game);
+  const zed = await insertMod(author.userId, game, 'zed mod');
+  const alpha = await insertMod(author.userId, game, 'Alpha mod');
+  const elsewhere = await insertMod(author.userId, other, 'Other game mod');
+  const z1 = await insertModAchievement(zed.gameId, 'Z1', { name: 'Zed one' });
+  const a1 = await insertModAchievement(alpha.gameId, 'A1', { name: 'Alpha one', description: 'Do A' });
+  const a2 = await insertModAchievement(alpha.gameId, 'A2');
+  await insertModAchievement(elsewhere.gameId, 'X1');
+  await unlock(me.userId, a2, '2026-12-10T18:00:00Z');
+
+  const body = await (await get(620, me.cookie)).json();
+  assert.deepEqual(body.modAchievements.map((a) => a.id), [a1, a2, z1]);
+  assert.deepEqual(body.modAchievements[0], {
+    id: a1, apiName: 'A1', name: 'Alpha one', description: 'Do A', iconUrl: null, hidden: false, globalPct: null,
+    unlocked: false, unlockedAt: null, modId: alpha.modId, modName: 'Alpha mod',
+  });
+  assert.equal(body.modAchievements[1].unlocked, true);
+  assert.equal(body.modAchievements[1].unlockedAt, '2026-12-10T18:00:00.000Z');
+  assert.equal(body.modAchievements[2].modName, 'zed mod');
+});
+
+test('mod achievements do not change the Steam counts or the achievements list', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const game = await insertGame(620, 'Portal 2');
+  await own(me.userId, game);
+  await insertAchievement(game, 'ACH_1');
+  const mod = await insertMod(me.userId, game, 'Mod');
+  await unlock(me.userId, await insertModAchievement(mod.gameId, 'M1'));
+  const body = await (await get(620, me.cookie)).json();
+  assert.equal(body.game.achievementCount, 1);
+  assert.equal(body.game.unlockedCount, 0);
+  assert.equal(body.achievements.length, 1);
+  assert.equal(body.modAchievements.length, 1);
+});
+
+test('a hidden mod achievement keeps its description from a stranger until they unlock it', async () => {
+  const author = await createSteamUserSession('76561198000000002');
+  const me = await createSteamUserSession('76561198000000001');
+  const game = await insertGame(620, 'Portal 2');
+  await own(me.userId, game);
+  await own(author.userId, game);
+  const mod = await insertMod(author.userId, game, 'Mod');
+  const id = await insertModAchievement(mod.gameId, 'H1', { hidden: true, description: 'Secret text' });
+  const text = async (user) => (await (await get(620, user.cookie)).json()).modAchievements[0].description;
+  assert.equal(await text(me), '');
+  assert.equal(await text(author), 'Secret text');
+  await unlock(me.userId, id);
+  assert.equal(await text(me), 'Secret text');
+});

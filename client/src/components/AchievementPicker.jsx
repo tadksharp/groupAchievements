@@ -74,7 +74,9 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
   const full = selectedIds.length >= MAX_ITEMS;
   const needle = search.trim().toLowerCase();
   // Derived during render, not stored.
-  const shown = game === null ? [] : game.achievements.filter((a) => a.name.toLowerCase().includes(needle));
+  const matches = (a) => a.name.toLowerCase().includes(needle);
+  const shown = game === null ? [] : game.achievements.filter(matches);
+  const shownMods = game === null ? [] : game.modAchievements.filter(matches);
 
   return (
     <div>
@@ -97,21 +99,25 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
       {full && <p className="muted">A challenge can have at most {MAX_ITEMS} achievements.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {appId !== '' && game === null && !error && <p>Loading achievements…</p>}
-      {game !== null && shown.length === 0 && <p className="muted">No achievements match.</p>}
-      {shown.length > 0 && (
+      {game !== null && shown.length === 0 && shownMods.length === 0 && <p className="muted">No achievements match.</p>}
+      {shown.length + shownMods.length > 0 && (
         <ul className="achievement-list picker-results">
-          {shown.map((a) => {
+          {/* Steam rows first, then mod rows; a mod row is always "synced" and its item's game is the mod (as the server returns it) */}
+          {[...shown.map((a) => ({ a, mod: false })), ...shownMods.map((a) => ({ a, mod: true }))].map(({ a, mod }) => {
             const added = selectedIds.includes(a.id);
-            const add = { achievementId: a.id, note: '', name: a.name, iconUrl: a.iconUrl, gameName: game.game.name };
+            const add = { achievementId: a.id, note: '', name: a.name, iconUrl: a.iconUrl, gameName: mod ? a.modName : game.game.name };
             return (
               <AchievementRow
                 key={a.id}
                 achievement={a}
-                synced={synced}
+                synced={mod || synced}
                 action={
-                  <button type="button" disabled={added || full} onClick={() => onAdd(add)}>
-                    {added ? 'Added' : 'Add'}
-                  </button>
+                  <>
+                    {mod && <span className="badge">Mod: {a.modName}</span>}
+                    <button type="button" disabled={added || full} onClick={() => onAdd(add)}>
+                      {added ? 'Added' : 'Add'}
+                    </button>
+                  </>
                 }
               />
             );

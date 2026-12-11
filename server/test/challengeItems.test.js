@@ -269,3 +269,23 @@ test('the response is the full challenge with the new items', async () => {
   const get = await fetch(`${server.url}/api/challenges/${challengeId}`, { headers: { cookie: me.cookie } });
   assert.deepEqual((await get.json()).challenge, challenge);
 });
+
+test('a challenge item that is a hidden mod achievement hides its description from a non-author who has not unlocked it', async () => {
+  const author = await createSteamUserSession('76561198000000002');
+  const me = await createSteamUserSession('76561198000000001');
+  const { gameId } = await ownGameWithAchievements(me.userId, 10, 0);
+  await pool.query('INSERT INTO user_games (user_id, game_id) VALUES ($1, $2)', [author.userId, gameId]);
+  const modGame = (await pool.query(`INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, 'Mod') RETURNING id`, [gameId])).rows[0].id;
+  await pool.query('INSERT INTO mods (author_id, game_id) VALUES ($1, $2)', [author.userId, modGame]);
+  const ach = (await pool.query(
+    `INSERT INTO achievements (game_id, source, api_name, name, description, hidden) VALUES ($1, 'mod', 'H', 'H', 'Secret text', true) RETURNING id`,
+    [modGame])).rows[0].id;
+  const challengeId = await insertChallenge(author.userId, { isPublic: true });
+  await addItem(challengeId, ach, 0);
+  const description = async (user) =>
+    (await (await fetch(`${server.url}/api/challenges/${challengeId}`, { headers: { cookie: user.cookie } })).json()).challenge.items[0].description;
+  assert.equal(await description(me), '');
+  assert.equal(await description(author), 'Secret text');
+  await pool.query('INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, $2)', [me.userId, ach]);
+  assert.equal(await description(me), 'Secret text');
+});

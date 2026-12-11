@@ -25,7 +25,11 @@ SELECT c.id, c.creator_id, c.name, c.quote, c.difficulty, c.is_public, c.created
 
 export const ITEMS_SQL = `
 SELECT ci.achievement_id, ci.position, ci.note,
-       a.name, a.description, a.icon_url, a.hidden, a.global_pct,
+       a.name, a.icon_url, a.hidden, a.global_pct,
+       -- a hidden mod description stays secret from everyone but the mod's author and players who unlocked it
+       CASE WHEN a.source = 'mod' AND a.hidden AND ua.user_id IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM mods m WHERE m.game_id = a.game_id AND m.author_id = $2)
+            THEN '' ELSE a.description END AS description,
        (ua.user_id IS NOT NULL) AS unlocked,
        g.name AS game_name, g.steam_appid AS game_appid, g.icon_url AS game_icon_url,
        -- a mod's achievements belong to the mod's own game row; the player owns its parent Steam game

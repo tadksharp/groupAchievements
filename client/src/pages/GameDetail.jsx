@@ -8,6 +8,7 @@ import ProgressBar from '../components/ProgressBar.jsx';
 import { completionPercent, formatPlaytime } from '../lib/format.js';
 import { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
 import { FILTERS, SORTS, filterAndSort } from '../lib/sortAchievements.js';
+import { groupByMod } from '../lib/groupByMod.js';
 
 // The key makes React start with fresh state (filters, errors) whenever the game in the URL changes.
 export default function GameDetail() {
@@ -17,7 +18,7 @@ export default function GameDetail() {
 
 function GameDetailPage({ appId }) {
   const { user, refresh } = useAuth();
-  const [data, setData] = useState(null); // { game, achievements }
+  const [data, setData] = useState(null); // { game, achievements, modAchievements }
   const [loadError, setLoadError] = useState(null); // { message, notFound }
   const [reloadCount, setReloadCount] = useState(0);
   const [filter, setFilter] = useState('all');
@@ -85,7 +86,7 @@ function GameDetailPage({ appId }) {
     );
   }
 
-  const { game, achievements } = data;
+  const { game, achievements, modAchievements } = data;
   const synced = game.lastSyncedAt !== null;
   const percent = completionPercent(game.unlockedCount, game.achievementCount);
   // Derived during render, not stored: it always matches the data, filter, sort and search.
@@ -161,6 +162,21 @@ function GameDetailPage({ appId }) {
               ))}
             </ul>
           )}
+        </>
+      )}
+
+      {modAchievements.length > 0 && (
+        <>
+          <h2>Mod achievements</h2>
+          {groupByMod(modAchievements).map((group) => (
+            <div key={group.modId}>
+              <h3><Link to={`/mods/${group.modId}`}>{group.modName}</Link></h3>
+              <ul className="achievement-list">
+                {/* synced is always true: a mod unlock does not depend on a Steam sync */}
+                {group.achievements.map((a) => <AchievementRow key={a.id} achievement={a} synced />)}
+              </ul>
+            </div>
+          ))}
         </>
       )}
     </section>
