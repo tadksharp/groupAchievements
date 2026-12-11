@@ -21,7 +21,7 @@ export function query(text, params) {
 }
 
 // Run fn(client) as one transaction on one connection: everything commits together or not at all.
-// Steam is always called before this, so a slow Steam never keeps a connection or transaction open.
+// Keep slow outside calls out of the transaction: it holds a connection and row locks until it ends.
 export async function inTransaction(fn) {
   const client = await pool.connect();
   try {

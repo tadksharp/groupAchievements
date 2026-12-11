@@ -39,7 +39,8 @@ function GameDetailPage({ appId }) {
         if (cancelled) return;
         // Refresh the session, and also show the error, so a failed refresh never leaves "Loading" forever.
         if (err.status === 401) refresh();
-        setLoadError({ message: err.message, notFound: err.status === 404 });
+        // 404 (not in your library) and 400 (bad id in the URL) will not change on a retry.
+        setLoadError({ message: err.message, retryable: err.status !== 404 && err.status !== 400 });
       });
     return () => {
       cancelled = true;
@@ -67,9 +68,7 @@ function GameDetailPage({ appId }) {
       <section>
         {backLink}
         <p className="error" role="alert">{loadError.message}</p>
-        {loadError.notFound ? (
-          <Link to="/library">Back to your library</Link>
-        ) : (
+        {loadError.retryable && (
           <button type="button" onClick={() => { setLoadError(null); setReloadCount((n) => n + 1); }}>
             Try again
           </button>
@@ -87,6 +86,7 @@ function GameDetailPage({ appId }) {
   }
 
   const { game, achievements } = data;
+  const synced = game.lastSyncedAt !== null;
   const percent = completionPercent(game.unlockedCount, game.achievementCount);
   // Derived during render, not stored: it always matches the data, filter, sort and search.
   const shown = filterAndSort(achievements, filter, sort, search);
@@ -128,6 +128,7 @@ function GameDetailPage({ appId }) {
 
       {achievements.length > 0 && (
         <>
+          <h2>Achievements</h2>
           <div className="controls">
             <label>
               Show
@@ -156,7 +157,7 @@ function GameDetailPage({ appId }) {
           ) : (
             <ul className="achievement-list">
               {shown.map((achievement) => (
-                <AchievementRow key={achievement.id} achievement={achievement} />
+                <AchievementRow key={achievement.id} achievement={achievement} synced={synced} />
               ))}
             </ul>
           )}

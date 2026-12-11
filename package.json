@@ -7,7 +7,7 @@
     "server-dev": "npm run dev -w server",
     "migrate": "npm run migrate -w server",
     "seed": "npm run seed -w server",
-    "test": "npm test -w server",
+    "test": "npm test -w server && npm test -w client",
     "build": "npm run build -w client"
   }
 }

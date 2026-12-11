@@ -1,4 +1,4 @@
-// Every SQL statement for /api/challenges, plus the row-to-JSON mapping (toChallenge), kept out of the route file.
+// The SQL statements for /api/challenges (the small one-line ones live in the route file), plus the row-to-JSON mapping (toChallenge), kept out of the route file.
 import { query } from './db.js';
 
 export const MINE_SQL = `
@@ -42,7 +42,12 @@ export const UPDATE_SQL = `
 UPDATE challenges
    SET name = COALESCE($2, name), quote = COALESCE($3, quote), difficulty = COALESCE($4, difficulty),
        is_public = COALESCE($5, is_public), updated_at = now()
- WHERE id = $1`;
+ -- creator_id repeats the ownership rule, so the write itself cannot touch someone else's row
+ WHERE id = $1 AND creator_id = $6
+RETURNING id`;
+
+// Same ownership rule in the WHERE clause; no row back means it was not deleted.
+export const DELETE_SQL = 'DELETE FROM challenges WHERE id = $1 AND creator_id = $2 RETURNING id';
 
 // unnest turns the tag array into one row per tag.
 export const INSERT_TAGS_SQL = 'INSERT INTO challenge_tags (challenge_id, tag) SELECT $1, unnest($2::text[])';

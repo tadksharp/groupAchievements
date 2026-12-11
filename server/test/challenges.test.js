@@ -204,6 +204,16 @@ test('patch changes only the fields sent and bumps updatedAt', async () => {
   assert.equal(challenge.createdAt, created.createdAt);
 });
 
+test('patch can set a field to a falsy value', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const id = (await (await call('POST', '', me.cookie, { name: 'F', quote: 'words', isPublic: true })).json()).challenge.id;
+  const { challenge } = await (await call('PATCH', `/${id}`, me.cookie, { isPublic: false, quote: '' })).json();
+  assert.equal(challenge.isPublic, false);
+  assert.equal(challenge.quote, '');
+  const row = (await pool.query('SELECT is_public, quote FROM challenges WHERE id = $1', [id])).rows[0];
+  assert.deepEqual(row, { is_public: false, quote: '' });
+});
+
 test('patch with tags replaces the tag list; patch without tags leaves it alone', async () => {
   const me = await createSteamUserSession('76561198000000001');
   const id = (await (await call('POST', '', me.cookie, { name: 'T', tags: ['one', 'two'] })).json()).challenge.id;

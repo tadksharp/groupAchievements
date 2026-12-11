@@ -129,6 +129,7 @@ test('an achievement id that does not exist is 400 and the list is unchanged', a
   await addItem(challengeId, ids[0], 0);
   const res = await putItems(challengeId, me.cookie, { items: [{ achievementId: 999999 }] });
   assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'Every achievement must come from a game in your library');
   assert.deepEqual(await stored(challengeId), [[ids[0], 0, '']]);
 });
 
@@ -146,17 +147,64 @@ test('a mod achievement is allowed when I own the parent game', async () => {
   assert.deepEqual(await stored(challengeId), [[modAchievement, 0, '']]);
 });
 
-test('a repeated achievement, 101 items, or a 501-character note is 400', async () => {
+test('a repeated achievement, 101 items, or a 501-character note is 400 with its own message', async () => {
   const me = await createSteamUserSession('76561198000000001');
   const { ids } = await ownGameWithAchievements(me.userId, 10, 1);
   const challengeId = await insertChallenge(me.userId);
-  const bodies = [
-    { items: [{ achievementId: ids[0] }, { achievementId: ids[0] }] },
-    { items: Array.from({ length: 101 }, (_, i) => ({ achievementId: i + 1 })) },
-    { items: [{ achievementId: ids[0], note: 'x'.repeat(501) }] },
+  const cases = [
+    [{ items: [{ achievementId: ids[0] }, { achievementId: ids[0] }] }, 'An achievement can only appear once in a challenge'],
+    [{ items: Array.from({ length: 101 }, (_, i) => ({ achievementId: i + 1 })) }, 'A challenge can have at most 100 achievements'],
+    [{ items: [{ achievementId: ids[0], note: 'x'.repeat(501) }] }, 'Notes must be 500 characters or fewer'],
   ];
-  for (const body of bodies) assert.equal((await putItems(challengeId, me.cookie, body)).status, 400);
+  for (const [body, message] of cases) {
+    const res = await putItems(challengeId, me.cookie, body);
+    assert.equal(res.status, 400, message);
+    assert.equal((await res.json()).error, message);
+  }
   assert.deepEqual(await stored(challengeId), []);
+});
+
+test('a mod achievement is rejected when I do not own the parent game', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const { ids } = await ownGameWithAchievements(me.userId, 10, 1);
+  const parent = await insertGame(20); // a Steam game I do not own
+  const { rows } = await pool.query(
+    `INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, 'Their mod') RETURNING id`,
+    [parent],
+  );
+  const modAchievement = await insertAchievement(rows[0].id, 'modach', 'mod');
+  const challengeId = await insertChallenge(me.userId);
+  await addItem(challengeId, ids[0], 0, 'keep');
+  const res = await putItems(challengeId, me.cookie, { items: [{ achievementId: modAchievement }] });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'Every achievement must come from a game in your library');
+  assert.deepEqual(await stored(challengeId), [[ids[0], 0, 'keep']]);
+});
+
+test('PUT items on a challenge id that does not exist is 404', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const res = await putItems(99999, me.cookie, { items: [] });
+  assert.equal(res.status, 404);
+  assert.deepEqual(await res.json(), { error: 'Challenge not found' });
+});
+
+test("a stranger gets 404 or 403 before any body error", async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const other = await createSteamUserSession('76561198000000002');
+  const priv = await insertChallenge(other.userId);
+  const pub = await insertChallenge(other.userId, { isPublic: true });
+  assert.equal((await putItems(priv, me.cookie, { items: 'bad' })).status, 404);
+  assert.equal((await putItems(pub, me.cookie, { items: 'bad' })).status, 403);
+});
+
+test('100 items with 500-character emoji notes are saved', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const { ids } = await ownGameWithAchievements(me.userId, 10, 100);
+  const challengeId = await insertChallenge(me.userId);
+  const items = ids.map((achievementId) => ({ achievementId, note: '😀'.repeat(500) }));
+  const res = await putItems(challengeId, me.cookie, { items });
+  assert.equal(res.status, 200);
+  assert.equal((await stored(challengeId)).length, 100);
 });
 
 test("someone else's private challenge is 404; their public one is 403; neither changes", async () => {
@@ -199,10 +247,10 @@ test('saving items bumps updatedAt', async () => {
   const me = await createSteamUserSession('76561198000000001');
   const { ids } = await ownGameWithAchievements(me.userId, 10, 1);
   const challengeId = await insertChallenge(me.userId);
-  const before = (await pool.query('SELECT updated_at FROM challenges WHERE id = $1', [challengeId])).rows[0].updated_at;
+  const updatedBefore = (await pool.query('SELECT updated_at FROM challenges WHERE id = $1', [challengeId])).rows[0].updated_at;
   const res = await putItems(challengeId, me.cookie, { items: [{ achievementId: ids[0] }] });
   const { challenge } = await res.json();
-  assert.ok(new Date(challenge.updatedAt) > before);
+  assert.ok(new Date(challenge.updatedAt) > updatedBefore);
 });
 
 test('the response is the full challenge with the new items', async () => {

@@ -64,7 +64,7 @@ test('tags are trimmed, lowercased and de-duplicated', () => {
 });
 
 test('bad tags are rejected', () => {
-  const message = 'Tags are 1 to 30 characters: letters, numbers and hyphens';
+  const message = 'Tags are 1 to 30 characters: letters, numbers and hyphens, starting with a letter or number';
   for (const bad of [[''], ['-a'], ['a b'], ['a'.repeat(31)], [5], ['ünï']]) {
     assert.deepEqual(create({ name: 'A', tags: bad }), { error: message });
   }
@@ -125,5 +125,13 @@ test('parseItems limits notes to 500 characters', () => {
 test('parseItems rejects a repeated achievement', () => {
   assert.deepEqual(parseItems({ items: [{ achievementId: 1 }, { achievementId: 1 }] }), {
     error: 'An achievement can only appear once in a challenge',
+  });
+});
+
+test('a NUL character is rejected with the field error (Postgres text cannot store it)', () => {
+  assert.deepEqual(create({ name: 'a\u0000b' }), { error: 'Name must be 1 to 100 characters' });
+  assert.deepEqual(create({ name: 'A', quote: 'a\u0000b' }), { error: 'Quote must be 280 characters or fewer' });
+  assert.deepEqual(parseItems({ items: [{ achievementId: 1, note: 'a\u0000b' }] }), {
+    error: 'Notes must be 500 characters or fewer',
   });
 });

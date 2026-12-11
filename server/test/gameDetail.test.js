@@ -101,8 +101,8 @@ test('unlocked is true only for my unlocks', async () => {
   assert.deepEqual(body.achievements.map((a) => a.unlocked), [false, false]);
   assert.equal(body.game.unlockedCount, 0);
   await unlock(me.userId, a1);
-  const after = await (await get(620, me.cookie)).json();
-  assert.deepEqual(after.achievements.map((a) => a.unlocked), [true, false]);
+  const afterUnlock = await (await get(620, me.cookie)).json();
+  assert.deepEqual(afterUnlock.achievements.map((a) => a.unlocked), [true, false]);
 });
 
 test('an unlock with no time is unlocked with unlockedAt null', async () => {

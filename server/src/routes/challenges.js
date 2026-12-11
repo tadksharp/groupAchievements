@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { query, inTransaction } from '../db.js';
 import {
-  MINE_SQL, CHALLENGE_SQL, INSERT_SQL, UPDATE_SQL, INSERT_TAGS_SQL, LOCK_SQL, ALLOWED_SQL, INSERT_ITEMS_SQL, toChallenge,
+  MINE_SQL, CHALLENGE_SQL, INSERT_SQL, UPDATE_SQL, DELETE_SQL, INSERT_TAGS_SQL, LOCK_SQL, ALLOWED_SQL, INSERT_ITEMS_SQL, toChallenge,
 } from '../challengeQueries.js';
 import { parseId } from '../ids.js';
 import { parseChallengeFields, parseItems } from '../challengeInput.js';
@@ -23,9 +23,19 @@ export async function findChallengeFor(id, viewerId, { forWrite }) {
   return { row };
 }
 
+// Thrown inside the transaction so it rolls back; the route turns it into a JSON error.
+class SaveRefused extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
 // Re-reads a challenge after a write so the response has exactly the same shape as GET.
 async function sendChallenge(res, status, id, viewerId) {
   const { rows } = await query(CHALLENGE_SQL, [id]);
+  // The challenge may have been deleted by another request since the write.
+  if (rows.length === 0) return res.status(404).json({ error: 'Challenge not found' });
   res.status(status).json({ challenge: await toChallenge(rows[0], viewerId) });
 }
 
@@ -76,31 +86,33 @@ router.patch('/challenges/:id', requireUser, async (req, res) => {
   const { fields, error } = parseChallengeFields(req.body, { partial: true });
   if (error) return res.status(400).json({ error });
 
-  await inTransaction(async (client) => {
-    await client.query(UPDATE_SQL, [id, fields.name ?? null, fields.quote ?? null, fields.difficulty ?? null, fields.isPublic ?? null]);
-    if (fields.tags !== undefined) {
-      await client.query('DELETE FROM challenge_tags WHERE challenge_id = $1', [id]);
-      await client.query(INSERT_TAGS_SQL, [id, fields.tags]);
-    }
-  });
+  try {
+    await inTransaction(async (client) => {
+      const updated = await client.query(UPDATE_SQL, [
+        id, fields.name ?? null, fields.quote ?? null, fields.difficulty ?? null, fields.isPublic ?? null, req.user.id,
+      ]);
+      // Gone (or no longer mine) since the check above: stop and roll back before the tag insert hits a foreign key.
+      if (updated.rowCount === 0) throw new SaveRefused(404, 'Challenge not found');
+      if (fields.tags !== undefined) {
+        await client.query('DELETE FROM challenge_tags WHERE challenge_id = $1', [id]);
+        await client.query(INSERT_TAGS_SQL, [id, fields.tags]);
+      }
+    });
+  } catch (err) {
+    if (err instanceof SaveRefused) return res.status(err.status).json({ error: err.message });
+    throw err;
+  }
   await sendChallenge(res, 200, id, req.user.id);
 });
-
-// Thrown inside the transaction so it rolls back; the route turns it into a JSON error.
-class SaveRefused extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
 
 router.put('/challenges/:id/items', requireUser, async (req, res) => {
   const id = parseId(req.params.id);
   if (id === null) return res.status(400).json({ error: 'Invalid challenge id' });
-  const { items, error } = parseItems(req.body);
-  if (error) return res.status(400).json({ error });
+  // Ownership first (as in PATCH), so a stranger learns nothing about a challenge from body errors.
   const found = await findChallengeFor(id, req.user.id, { forWrite: true });
   if (found.error) return res.status(found.status).json({ error: found.error });
+  const { items, error } = parseItems(req.body);
+  if (error) return res.status(400).json({ error });
 
   const achievementIds = items.map((i) => i.achievementId);
   const notes = items.map((i) => i.note);
@@ -131,7 +143,8 @@ router.delete('/challenges/:id', requireUser, async (req, res) => {
   const found = await findChallengeFor(id, req.user.id, { forWrite: true });
   if (found.error) return res.status(found.status).json({ error: found.error });
   // ON DELETE CASCADE removes the items, tags and participants with it.
-  await query('DELETE FROM challenges WHERE id = $1', [id]);
+  const deleted = await query(DELETE_SQL, [id, req.user.id]);
+  if (deleted.rowCount === 0) return res.status(404).json({ error: 'Challenge not found' });
   res.json({ ok: true });
 });
 

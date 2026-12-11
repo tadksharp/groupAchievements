@@ -24,7 +24,7 @@ A web app where players sync their Steam achievements and build shareable challe
 | `npm run server-dev` | Express API with auto-restart (port 3000) |
 | `npm run migrate` | Applies new SQL files from `server/migrations/` |
 | `npm run seed` | Loads demo data (arrives in build step 6) |
-| `npm test` | Runs the server tests against the test database |
+| `npm test` | Runs the server tests against the test database, then the client logic tests (sorting, filtering and formatting; no database needed) |
 | `npm run build` | Builds the client into `client/dist/` |
 
 ## Environment variables
@@ -83,11 +83,11 @@ Steam users get two buttons. **Sync library** fetches the owned-games list. **Sy
 
 ### Game Detail view
 
-Each game name in the Library links to `/games/:appId`. The page shows the game's icon, playtime and completion bar, then every achievement with its icon (greyed when locked), description, a "Hidden" badge, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked" or "Locked"). Secret achievements with no description show "Hidden achievement: the description is secret." A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list; they are applied in the browser while rendering. **Sync this game** (Steam users only) syncs that one game and reloads the page. A never-synced game says so, and a game with no achievements says that. A game that is not in your library shows the server's message with a link back to the Library.
+Each game name in the Library links to `/games/:appId`. The page shows the game's icon, playtime and completion bar, then every achievement with its icon (greyed when locked), description, a "Hidden" badge, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked", "Locked", or "Not synced" when you have not synced that game yet, because your progress is then unknown). Secret achievements with no description show "Hidden achievement: the description is secret." A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list; they are applied in the browser while rendering. **Sync this game** (Steam users only) syncs that one game and reloads the page. A never-synced game says so, and a game with no achievements says that. A game that is not in your library shows the server's message with a link back to the Library.
 
 ### My Challenges and the Challenge Editor
 
-**My challenges** (`/challenges/mine`, also in the header nav) lists your challenges with quote, difficulty, achievement count, tags and Public/Private, and has a **New challenge** button. `/challenges/new` is the details form (name, quote, difficulty, tags, public); **Create challenge** saves it and opens the editor. `/challenges/:id/edit` adds the ordered achievement list (note per item, Move up, Move down, Remove) and a picker: choose a game from your library, search its achievements and press Add (up to 100). **Save changes** sends the details (PATCH) and then the whole list (PUT); "Unsaved changes" shows until a save succeeds. **Delete challenge** asks for confirmation inline. Opening someone else's challenge here says you can only edit your own.
+**My challenges** (`/challenges/mine`, also in the header nav) lists your challenges with quote, difficulty, achievement count, tags and Public/Private, and has a **New challenge** button. `/challenges/new` is the details form (name, quote, difficulty, tags, public); **Create challenge** saves it and opens the editor. `/challenges/:id/edit` adds the ordered achievement list (note per item, Move up, Move down, Remove) and a picker: choose a game from your library, search its achievements and press Add (up to 100). **Save changes** sends the details (PATCH) and then the whole list (PUT); "Unsaved changes" shows until a save succeeds. **Delete challenge** asks for confirmation inline. The picker lists only games with synced achievements; a game you have not synced yourself shows its achievements as "Not synced". While a save or delete runs the whole form is disabled, and the browser asks before a reload or tab close while changes are unsaved (links inside the app are not blocked). Opening someone else's challenge here says you can only edit your own.
 
 ### Challenges
 
@@ -95,9 +95,13 @@ A challenge is a named, ordered list of achievements (from any game) with a quot
 
 Saving a challenge's items replaces the whole list in one database transaction: the challenge row is locked (`SELECT ... FOR UPDATE`), the requested achievements are checked against your library (a mod's achievements count when you own its parent game), the old rows are deleted and the new ones inserted with `position` = index. The row lock makes two saves of the same challenge run one after the other, so they cannot collide on the unique constraints; if any check fails nothing changes.
 
-Visibility rule, the same for every route with a challenge id: a challenge that does not exist, or is private and someone else's, answers 404 "Challenge not found" (it looks like it does not exist). A public challenge of someone else can be read, but changing or deleting it answers 403 "You can only change your own challenges". The demo user can create and edit challenges like anyone else.
+Visibility rule, the same for every route with a challenge id: a challenge that does not exist, or is private and someone else's, answers 404 "Challenge not found" (it looks like it does not exist). A public challenge of someone else can be read, but changing or deleting it answers 403 "You can only change your own challenges". The demo user can create and edit challenges like anyone else, but the demo account is shared by everyone who uses it. A public challenge shows the names of hidden achievements (as Steam's own global stats pages do).
 
-Input limits (checked in `server/src/challengeInput.js`, and again by database constraints): name 1 to 100 characters; quote up to 280 (default empty); difficulty a whole number 1 to 5 (default 3); `isPublic` true or false (default false); up to 10 tags, each 1 to 30 characters of letters, numbers and hyphens, stored lowercase without duplicates. Items hold at most 100 achievements, each with a note of up to 500 characters.
+Input limits (checked first in `server/src/challengeInput.js` for friendly messages): name 1 to 100 characters; quote up to 280 (default empty); difficulty a whole number 1 to 5 (default 3); `isPublic` true or false (default false); up to 10 tags, each 1 to 30 characters of letters, numbers and hyphens starting with a letter or number, stored lowercase without duplicates; at most 100 items, each with a note of up to 500 characters. Text containing a NUL character is rejected. A request body can be up to 1 MB.
+
+Which rules the database also enforces and which only the server code checks:
+- Database constraints too: name, quote and note lengths, the difficulty range (1 to 5), tag length (1 to 30) and lowercase, and one row per achievement per challenge.
+- Server code only: which characters a tag may contain, the 10-tag limit and the 100-item limit.
 
 ## Schema
 

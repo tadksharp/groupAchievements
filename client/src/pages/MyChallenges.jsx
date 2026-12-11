@@ -53,22 +53,24 @@ export default function MyChallenges() {
       <h1>My challenges</h1>
       <Link className="button" to="/challenges/new">New challenge</Link>
       {challenges.length === 0 && <p className="muted">You have not made any challenges yet.</p>}
-      <ul className="achievement-list challenge-list">
-        {challenges.map((c) => (
-          <li key={c.id} className="challenge-card">
-            <h2 className="challenge-name"><Link to={`/challenges/${c.id}/edit`}>{c.name}</Link></h2>
-            {c.quote !== '' && <p className="muted">{c.quote}</p>}
-            <p className="muted">
-              Difficulty {c.difficulty} / 5 · {c.itemCount} {c.itemCount === 1 ? 'achievement' : 'achievements'} · {c.isPublic ? 'Public' : 'Private'}
-            </p>
-            {c.tags.length > 0 && (
-              <p className="tag-list">
-                {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
+      {challenges.length > 0 && (
+        <ul className="achievement-list challenge-list">
+          {challenges.map((c) => (
+            <li key={c.id} className="challenge-card">
+              <h2 className="challenge-name"><Link to={`/challenges/${c.id}/edit`}>{c.name}</Link></h2>
+              {c.quote !== '' && <p className="muted">{c.quote}</p>}
+              <p className="muted">
+                Difficulty {c.difficulty} / 5 · {c.itemCount} {c.itemCount === 1 ? 'achievement' : 'achievements'} · {c.isPublic ? 'Public' : 'Private'}
               </p>
-            )}
-          </li>
-        ))}
-      </ul>
+              {c.tags.length > 0 && (
+                <p className="tag-list">
+                  {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import GameCard from '../components/GameCard.jsx';
 import { SORTS, sortGames } from '../lib/sortGames.js';
+import { DEMO_LIBRARY_MESSAGE } from '../lib/messages.js';
 import useBulkSync, { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
 
 const PRIVATE_GAMES_MESSAGE =
@@ -124,9 +125,7 @@ export default function Library() {
       <h1>Library</h1>
 
       {user.isDemo ? (
-        <p className="muted">
-          The demo account uses sample data. Sample games arrive with the seed data in a later build step.
-        </p>
+        <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>
       ) : (
         <div className="toolbar">
           {firstRun && (

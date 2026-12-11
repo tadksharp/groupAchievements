@@ -72,6 +72,15 @@ export default function useChallengeEditor(id) {
     };
   }, [id, reloadCount]); // refresh is only called here, never a reason to reload
 
+  // While there are unsaved changes, ask the browser to confirm a reload or tab close.
+  // In-app links are not blocked (that would need React Router's data router).
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn); // runs when dirty changes or on unmount
+  }, [dirty]);
+
   // Every edit marks the form dirty and clears the old "Saved." or error line.
   function edited() {
     setDirty(true);
@@ -117,7 +126,7 @@ export default function useChallengeEditor(id) {
     setMessage(null);
     try {
       await api(`/challenges/${id}`, { method: 'DELETE' });
-      navigate('/challenges/mine');
+      navigate('/challenges/mine', { replace: true }); // replace: Back must not land on the deleted challenge's 404
     } catch (err) {
       if (err.status === 401) refresh();
       else setMessage({ text: err.message, error: true });

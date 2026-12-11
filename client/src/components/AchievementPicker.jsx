@@ -4,18 +4,20 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import AchievementRow from './AchievementRow.jsx';
+import { DEMO_LIBRARY_MESSAGE } from '../lib/messages.js';
 
 export const MAX_ITEMS = 100; // same limit the server enforces
 
 export default function AchievementPicker({ selectedIds, onAdd }) {
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const [games, setGames] = useState(null); // null = still loading
   const [appId, setAppId] = useState(''); // '' = no game chosen
   const [game, setGame] = useState(null); // { game, achievements } for the chosen game, null while loading
   const [search, setSearch] = useState('');
   const [error, setError] = useState(null);
+  const [reloadCount, setReloadCount] = useState(0);
 
-  // The game list is loaded once.
+  // The game list is loaded on mount and again when Try again is pressed.
   useEffect(() => {
     let cancelled = false;
     api('/games')
@@ -26,11 +28,10 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
         setError(err.message);
       });
     return () => { cancelled = true; };
-  }, []); // refresh is only called here, never a reason to reload
+  }, [reloadCount]); // refresh is only called here, never a reason to reload
 
   // Each time another game is chosen, load its achievements.
   useEffect(() => {
-    setGame(null);
     if (appId === '') return;
     let cancelled = false; // ignore a slow answer for a game the user already left
     api(`/games/${appId}`)
@@ -45,20 +46,31 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
 
   function choose(e) {
     setAppId(e.target.value);
+    setGame(null); // here, not in the effect, so the previous game's rows never show under the new selection
     setSearch('');
     setError(null);
   }
 
   if (games === null && error === null) return <p>Loading your games…</p>;
-  if (games === null) return <p className="error" role="alert">{error}</p>;
+  if (games === null) {
+    return (
+      <div>
+        <p className="error" role="alert">{error}</p>
+        <button type="button" onClick={() => { setError(null); setReloadCount((n) => n + 1); }}>Try again</button>
+      </div>
+    );
+  }
   if (games.length === 0) {
     return (
       <p className="muted">
-        Your library has no games with achievements yet. Sync your games on the <Link to="/library">Library page</Link> first.
+        {user.isDemo ? DEMO_LIBRARY_MESSAGE : (
+          <>Your library has no games with achievements yet. Sync your games on the <Link to="/library">Library page</Link> first.</>
+        )}
       </p>
     );
   }
 
+  const synced = game !== null && game.game.lastSyncedAt !== null; // this user's own sync, not just the shared list
   const full = selectedIds.length >= MAX_ITEMS;
   const needle = search.trim().toLowerCase();
   // Derived during render, not stored.
@@ -73,6 +85,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
             <option value="">Choose a game…</option>
             {games.map((g) => <option key={g.appId} value={g.appId}>{g.name}</option>)}
           </select>
+          <span className="muted">Only games with synced achievements appear here.</span>
         </label>
         {game !== null && (
           <label>
@@ -94,6 +107,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
               <AchievementRow
                 key={a.id}
                 achievement={a}
+                synced={synced}
                 action={
                   <button type="button" disabled={added || full} onClick={() => onAdd(add)}>
                     {added ? 'Added' : 'Add'}

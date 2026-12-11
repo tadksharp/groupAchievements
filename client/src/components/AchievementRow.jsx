@@ -1,11 +1,12 @@
 // One achievement in the Game Detail list: icon, name, description, rarity and unlock status.
 // `action` is an optional node shown on the right (the challenge editor passes an "Add" button).
+// `synced` is false when this user has not synced the game yet: their progress is unknown, so never say "Locked".
 import { formatDate, formatRarity } from '../lib/format.js';
 
-export default function AchievementRow({ achievement, action }) {
+export default function AchievementRow({ achievement, action, synced = true }) {
   const { name, description, iconUrl, hidden, globalPct, unlocked, unlockedAt } = achievement;
 
-  let status = 'Locked';
+  let status = synced ? 'Locked' : 'Not synced';
   if (unlocked) status = unlockedAt === null ? 'Unlocked' : `Unlocked ${formatDate(unlockedAt)}`;
 
   // Steam hides the text of secret achievements until they are unlocked.
@@ -15,7 +16,7 @@ export default function AchievementRow({ achievement, action }) {
     <li className="achievement-row">
       {iconUrl ? (
         <img
-          className={unlocked ? 'achievement-icon' : 'achievement-icon locked'}
+          className={unlocked || !synced ? 'achievement-icon' : 'achievement-icon locked'}
           src={iconUrl}
           alt=""
           width="48"
@@ -29,7 +30,7 @@ export default function AchievementRow({ achievement, action }) {
         <h3 className="achievement-name">
           {name} {hidden && <span className="badge">Hidden</span>}
         </h3>
-        <p className="muted">{text}</p>
+        {text !== '' && <p className="muted">{text}</p>}
         <p className="muted">{formatRarity(globalPct)} · {status}</p>
       </div>
       {action}

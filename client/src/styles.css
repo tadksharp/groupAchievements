@@ -263,11 +263,13 @@ textarea {
   font-family: inherit;
 }
 
-textarea:focus-visible,
-input[type="checkbox"]:focus-visible {
+textarea:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
+
+/* A fieldset used only to disable its controls together; remove the browser's border and padding. */
+.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 
 button.danger { background: var(--danger); }
 

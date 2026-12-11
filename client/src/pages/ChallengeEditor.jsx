@@ -41,7 +41,10 @@ function NewChallenge() {
       <Link to="/challenges/mine">← My challenges</Link>
       <h1>New challenge</h1>
       <form onSubmit={create}>
-        <ChallengeDetailsForm value={details} onChange={setDetails} />
+        {/* A disabled fieldset disables every control inside it, so nothing can be edited while the request runs. */}
+        <fieldset disabled={creating} className="plain-fieldset">
+          <ChallengeDetailsForm value={details} onChange={setDetails} />
+        </fieldset>
         <div className="button-row">
           <button type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create challenge'}</button>
           {error && <p className="error" role="alert">{error}</p>}
@@ -61,9 +64,7 @@ function EditChallenge({ id }) {
       <section>
         {backLink}
         <p className="error" role="alert">{editor.loadError.message}</p>
-        {editor.loadError.notFound
-          ? <Link to="/challenges/mine">Back to My challenges</Link>
-          : <button type="button" onClick={editor.retry}>Try again</button>}
+        {!editor.loadError.notFound && <button type="button" onClick={editor.retry}>Try again</button>}
       </section>
     );
   }
@@ -81,16 +82,19 @@ function EditChallenge({ id }) {
     <section>
       {backLink}
       <h1>Edit challenge</h1>
-      <ChallengeDetailsForm value={editor.details} onChange={editor.changeDetails} />
+      {/* A disabled fieldset disables every control inside it, so edits made during a save cannot be lost. */}
+      <fieldset disabled={busy} className="plain-fieldset">
+        <ChallengeDetailsForm value={editor.details} onChange={editor.changeDetails} />
 
-      <h2>Achievements</h2>
-      <ChallengeItemList items={editor.items} onChange={editor.changeItems} />
+        <h2>Achievements</h2>
+        <ChallengeItemList items={editor.items} onChange={editor.changeItems} />
 
-      <h2>Add achievements</h2>
-      <AchievementPicker
-        selectedIds={selectedIds}
-        onAdd={(item) => editor.changeItems([...editor.items, item])}
-      />
+        <h2>Add achievements</h2>
+        <AchievementPicker
+          selectedIds={selectedIds}
+          onAdd={(item) => editor.changeItems([...editor.items, item])}
+        />
+      </fieldset>
 
       <div className="button-row">
         <button type="button" onClick={editor.save} disabled={busy}>

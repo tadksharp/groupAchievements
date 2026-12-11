@@ -9,7 +9,8 @@ import challengesRouter from './routes/challenges.js';
 const app = express();
 app.disable('x-powered-by'); // do not advertise the framework
 
-app.use(express.json());
+// The default 100 kB limit is too small for 100 items with 500-character non-ASCII notes (a 413).
+app.use(express.json({ limit: '1mb' }));
 app.use(loadUser); // sets req.user (or null) on every request
 
 app.get('/api/health', (req, res) => {
