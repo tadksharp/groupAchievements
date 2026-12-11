@@ -1,12 +1,14 @@
-// Pure checks for challenge request bodies (no database, no Express). Return { fields } / { items } or { error }.
+// Pure checks for challenge request bodies and the browse query string (no database, no Express). Return { fields } / { items } / { filters } or { error }.
 // The schema's CHECK constraints are the second line of defence; these give friendly messages first.
+
+import { parseId } from './ids.js';
 
 // Postgres length() counts code points, so count the same way ([...text] splits by code point, not UTF-16 unit).
 const length = (text) => [...text].length;
 // Postgres text cannot store a NUL character (it would be a 500), so treat it as invalid text.
 const isText = (value) => typeof value === 'string' && !value.includes('\0');
 
-const TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,29}$/;
+export const TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,29}$/;
 const MAX_ID = 2147483647; // the largest value of a Postgres integer column
 
 // Each checker returns { value } or { error }.
@@ -81,4 +83,33 @@ export function parseItems(body) {
     items.push({ achievementId: id, note: note.trim() });
   }
   return { items };
+}
+
+// GET /api/challenges query string -> { filters: { tag, appId, difficulty, joined } } or { error }.
+// A filter that was not given is null (the SQL skips it); joined is always a real boolean.
+export function parseBrowseQuery(query) {
+  const filters = { tag: null, appId: null, difficulty: null, joined: false };
+  for (const key of Object.keys(filters)) {
+    const raw = query[key];
+    if (raw === undefined) continue;
+    // Express gives a repeated parameter as an array and a[b]=c as an object: neither is a single filter value.
+    if (typeof raw !== 'string') return { error: 'Invalid filter' };
+    if (raw === '') continue; // an empty box in a form means "no filter"
+    if (key === 'tag') {
+      const tag = raw.trim().toLowerCase();
+      if (!TAG_PATTERN.test(tag)) return { error: 'Invalid tag' };
+      filters.tag = tag;
+    } else if (key === 'appId') {
+      filters.appId = parseId(raw);
+      if (filters.appId === null) return { error: 'Invalid app id' };
+    } else if (key === 'difficulty') {
+      // exactly one character 1-5, so "1.5", "01" and "10" are refused
+      if (!/^[1-5]$/.test(raw)) return { error: 'Invalid difficulty' };
+      filters.difficulty = Number(raw);
+    } else {
+      if (raw !== '1') return { error: 'Invalid joined filter' };
+      filters.joined = true;
+    }
+  }
+  return { filters };
 }

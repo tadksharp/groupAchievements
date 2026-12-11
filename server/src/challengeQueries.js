@@ -117,3 +117,67 @@ export const INSERT_ITEMS_SQL = `
 INSERT INTO challenge_items (challenge_id, achievement_id, position, note)
 SELECT $1, t.achievement_id, t.ord - 1, t.note
   FROM unnest($2::int[], $3::text[]) WITH ORDINALITY AS t(achievement_id, note, ord)`;
+
+// Browse and "joined" lists share one statement; $5 (joined) picks which WHERE branch applies.
+export const BROWSE_SQL = `
+SELECT c.id, c.name, c.quote, c.difficulty, c.updated_at,
+       u.display_name AS creator_name,
+       (c.creator_id = $1) AS is_owner,
+       -- correlated subqueries: each count is computed on its own, so they cannot multiply each other
+       (SELECT count(*)::int FROM challenge_items ci WHERE ci.challenge_id = c.id) AS item_count,
+       (SELECT count(*)::int
+          FROM challenge_items ci
+          JOIN user_achievements ua ON ua.achievement_id = ci.achievement_id AND ua.user_id = $1
+         WHERE ci.challenge_id = c.id) AS unlocked_count,
+       (SELECT count(*)::int FROM challenge_participants p WHERE p.challenge_id = c.id) AS participant_count,
+       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags,
+       ARRAY(SELECT DISTINCT g.name
+               FROM challenge_items ci
+               JOIN achievements a ON a.id = ci.achievement_id
+               JOIN games g ON g.id = a.game_id
+              WHERE ci.challenge_id = c.id
+              ORDER BY g.name) AS game_names,
+       (cp.user_id IS NOT NULL) AS joined, cp.completed_at
+  FROM challenges c
+  JOIN users u ON u.id = c.creator_id
+  LEFT JOIN challenge_participants cp ON cp.challenge_id = c.id AND cp.user_id = $1
+ WHERE CASE WHEN $5::bool
+            THEN cp.user_id IS NOT NULL
+            -- browse: public, and never an empty challenge
+            ELSE c.is_public AND EXISTS (SELECT 1 FROM challenge_items ci WHERE ci.challenge_id = c.id)
+       END
+   -- each filter is skipped when its parameter is NULL
+   AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM challenge_tags t WHERE t.challenge_id = c.id AND t.tag = $2))
+   AND ($3::int IS NULL OR EXISTS (
+         SELECT 1
+           FROM challenge_items ci
+           JOIN achievements a ON a.id = ci.achievement_id
+           JOIN games g ON g.id = a.game_id
+          WHERE ci.challenge_id = c.id AND g.steam_appid = $3))
+   AND ($4::int IS NULL OR c.difficulty = $4)
+ ORDER BY c.updated_at DESC, c.id DESC
+ LIMIT 100`;
+
+// The tag choices for the browse page: how many public, non-empty challenges use each tag.
+export const FILTER_TAGS_SQL = `
+SELECT t.tag, count(DISTINCT c.id)::int AS count
+  FROM challenge_tags t
+  JOIN challenges c ON c.id = t.challenge_id
+ WHERE c.is_public AND EXISTS (SELECT 1 FROM challenge_items ci WHERE ci.challenge_id = c.id)
+ GROUP BY t.tag
+ ORDER BY count DESC, t.tag
+ LIMIT 50`;
+
+// The game choices: Steam games whose achievements appear in a public challenge.
+export const FILTER_GAMES_SQL = `
+SELECT g.steam_appid AS app_id, g.name,
+       -- DISTINCT: a challenge with two achievements from one game counts once for that game
+       count(DISTINCT c.id)::int AS count
+  FROM games g
+  JOIN achievements a ON a.game_id = g.id
+  JOIN challenge_items ci ON ci.achievement_id = a.id
+  JOIN challenges c ON c.id = ci.challenge_id
+ -- joining through items means the challenge is never empty; mod games have no steam_appid and are skipped
+ WHERE c.is_public AND g.steam_appid IS NOT NULL
+ GROUP BY g.id, g.steam_appid, g.name
+ ORDER BY g.name`;

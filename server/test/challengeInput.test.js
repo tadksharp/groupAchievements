@@ -1,7 +1,7 @@
 // Unit tests for the pure body checks in challengeInput.js (no database, no HTTP).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseChallengeFields, parseItems } from '../src/challengeInput.js';
+import { parseChallengeFields, parseItems, parseBrowseQuery } from '../src/challengeInput.js';
 
 const create = (body) => parseChallengeFields(body, { partial: false });
 const patch = (body) => parseChallengeFields(body, { partial: true });
@@ -134,4 +134,34 @@ test('a NUL character is rejected with the field error (Postgres text cannot sto
   assert.deepEqual(parseItems({ items: [{ achievementId: 1, note: 'a\u0000b' }] }), {
     error: 'Notes must be 500 characters or fewer',
   });
+});
+
+test('browse query: nothing given means no filters', () => {
+  assert.deepEqual(parseBrowseQuery({}), { filters: { tag: null, appId: null, difficulty: null, joined: false } });
+  assert.deepEqual(parseBrowseQuery({ tag: '', difficulty: '', appId: '', joined: '', other: 'x' }).filters.tag, null);
+});
+
+test('browse query: valid values are normalised', () => {
+  const { filters } = parseBrowseQuery({ tag: ' SoulsLike ', appId: '620', difficulty: '5', joined: '1' });
+  assert.deepEqual(filters, { tag: 'soulslike', appId: 620, difficulty: 5, joined: true });
+});
+
+test('browse query: bad values give the matching message', () => {
+  const cases = [
+    [{ tag: 'a b' }, 'Invalid tag'],
+    [{ appId: 'abc' }, 'Invalid app id'],
+    [{ appId: '0' }, 'Invalid app id'],
+    [{ difficulty: '9' }, 'Invalid difficulty'],
+    [{ difficulty: '1.5' }, 'Invalid difficulty'],
+    [{ difficulty: '10' }, 'Invalid difficulty'],
+    [{ joined: 'yes' }, 'Invalid joined filter'],
+    [{ joined: '0' }, 'Invalid joined filter'],
+  ];
+  for (const [query, error] of cases) assert.deepEqual(parseBrowseQuery(query), { error }, JSON.stringify(query));
+});
+
+test('browse query: an array or object value is Invalid filter', () => {
+  for (const query of [{ tag: ['a', 'b'] }, { appId: { x: '1' } }, { difficulty: ['1'] }, { joined: ['1', '1'] }]) {
+    assert.deepEqual(parseBrowseQuery(query), { error: 'Invalid filter' }, JSON.stringify(query));
+  }
 });
