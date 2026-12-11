@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import GameCard from '../components/GameCard.jsx';
-import { SORTS, sortGames } from '../lib/sortGames.js';
+import ResetSampleData from '../components/ResetSampleData.jsx';
+import { SORTS, gamesToSync, sortGames } from '../lib/sortGames.js';
 import { DEMO_LIBRARY_MESSAGE } from '../lib/messages.js';
 import useBulkSync, { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
 
@@ -88,11 +89,7 @@ export default function Library() {
   }
 
   function syncAchievements() {
-    // Only games that were played can have unlocks; never-synced ones go first.
-    const todo = data.games
-      .filter((g) => g.playtimeMinutes > 0)
-      .sort((a, b) => (a.lastSyncedAt === null ? 0 : 1) - (b.lastSyncedAt === null ? 0 : 1));
-    bulk.start(todo);
+    bulk.start(gamesToSync(data.games));
   }
 
   if (loadError) {
@@ -110,7 +107,7 @@ export default function Library() {
     return (
       <section>
         <h1>Library</h1>
-        <p>Loading your library…</p>
+        <p role="status">Loading your library…</p>
       </section>
     );
   }
@@ -125,7 +122,11 @@ export default function Library() {
       <h1>Library</h1>
 
       {user.isDemo ? (
-        data.games.length === 0 && <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>
+        <>
+          {data.games.length === 0 && <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>}
+          {/* Every sample id changes in a reset, so reload the list instead of patching it. */}
+          <ResetSampleData onDone={() => setReloadCount((n) => n + 1)} />
+        </>
       ) : (
         <div className="toolbar">
           {firstRun && (
@@ -138,12 +139,14 @@ export default function Library() {
               {libraryBusy ? 'Syncing…' : 'Sync library'}
             </button>
             {!firstRun && (
-              <button type="button" onClick={syncAchievements} disabled={busy || data.games.length === 0}>
+              <button type="button" onClick={syncAchievements} disabled={busy || gamesToSync(data.games).length === 0}>
                 Sync achievements
               </button>
             )}
             {bulk.running && (
-              <button type="button" className="secondary" onClick={bulk.stop}>Stop</button>
+              <button type="button" className="secondary" onClick={bulk.stop} disabled={bulk.stopping}>
+                {bulk.stopping ? 'Stopping…' : 'Stop'}
+              </button>
             )}
           </div>
           {libraryMessage && (
@@ -160,7 +163,8 @@ export default function Library() {
       )}
 
       {!user.isDemo && data.librarySyncedAt !== null && data.games.length === 0 && (
-        <p className="muted">No games yet. If you own games on Steam, your game details are probably private. {PRIVATE_GAMES_MESSAGE}</p>
+        // The private-profile hint is already on screen when this page's own sync just reported it, so show it only once.
+        <p className="muted">No games found in your Steam library. {libraryMessage?.text === PRIVATE_GAMES_MESSAGE ? '' : PRIVATE_GAMES_MESSAGE}</p>
       )}
 
       {data.games.length > 0 && (
@@ -178,7 +182,7 @@ export default function Library() {
                 ))}
               </select>
             </label>
-            <p className="muted">Showing {shown.length} of {data.games.length} games</p>
+            <p className="muted" role="status">Showing {shown.length} of {data.games.length} games</p>
           </div>
           <ul className="game-grid">
             {shown.map((game) => (

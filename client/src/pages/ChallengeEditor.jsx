@@ -73,7 +73,7 @@ function EditChallenge({ id }) {
     );
   }
   if (editor.details === null) {
-    return <section>{backLink}<p>Loading challenge…</p></section>;
+    return <section>{backLink}<p role="status">Loading challenge…</p></section>;
   }
   if (!editor.isOwner) {
     return <section>{backLink}<p>You can only edit your own challenges.</p></section>;

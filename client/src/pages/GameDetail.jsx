@@ -82,7 +82,7 @@ function GameDetailPage({ appId }) {
     return (
       <section>
         {backLink}
-        <p>Loading game…</p>
+        <p role="status">Loading game…</p>
       </section>
     );
   }
@@ -152,7 +152,7 @@ function GameDetailPage({ appId }) {
               Search by name
               <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
-            <p className="muted">Showing {shown.length} of {achievements.length} achievements</p>
+            <p className="muted" role="status">Showing {shown.length} of {achievements.length} achievements</p>
           </div>
           {shown.length === 0 ? (
             <p className="muted">No achievements match.</p>
@@ -174,7 +174,7 @@ function GameDetailPage({ appId }) {
               <h3><Link to={`/mods/${group.modId}`}>{group.modName}</Link></h3>
               <ul className="achievement-list">
                 {/* synced is always true: a mod unlock does not depend on a Steam sync */}
-                {group.achievements.map((a) => <AchievementRow key={a.id} achievement={a} synced />)}
+                {group.achievements.map((a) => <AchievementRow key={a.id} achievement={a} synced showRarity={false} />)}
               </ul>
             </div>
           ))}

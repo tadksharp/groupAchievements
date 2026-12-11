@@ -35,6 +35,7 @@ export function AuthProvider({ children }) {
     try {
       const data = await api('/me');
       setUser(data.user);
+      setError(null); // a successful answer clears an earlier "could not reach the server"
     } catch (err) {
       setError(err.message);
     }

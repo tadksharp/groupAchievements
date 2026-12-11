@@ -51,7 +51,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
     setError(null);
   }
 
-  if (games === null && error === null) return <p>Loading your games…</p>;
+  if (games === null && error === null) return <p role="status">Loading your games…</p>;
   if (games === null) {
     return (
       <div>
@@ -87,6 +87,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
         key={a.id}
         achievement={a}
         synced={modName !== undefined || synced}
+        showRarity={modName === undefined}
         action={
           <>
             {modName !== undefined && <span className="badge">Mod: {modName}</span>}
@@ -104,11 +105,11 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
       <div className="controls">
         <label>
           Game
-          <select value={appId} onChange={choose}>
+          <select value={appId} onChange={choose} aria-describedby="picker-game-hint">
             <option value="">Choose a game…</option>
             {games.map((g) => <option key={g.appId} value={g.appId}>{g.name}</option>)}
           </select>
-          <span className="muted">Only games with synced achievements appear here.</span>
+          <span className="muted" id="picker-game-hint">Only games with synced achievements appear here.</span>
         </label>
         {game !== null && (
           <label>
@@ -119,7 +120,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
       </div>
       {full && <p className="muted">A challenge can have at most {MAX_ITEMS} achievements.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {appId !== '' && game === null && !error && <p>Loading achievements…</p>}
+      {appId !== '' && game === null && !error && <p role="status">Loading achievements…</p>}
       {game !== null && shown.length === 0 && shownMods.length === 0 && <p className="muted">No achievements match.</p>}
       {shown.length + shownMods.length > 0 && (
         <ul className="achievement-list picker-results">

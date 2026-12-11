@@ -36,7 +36,7 @@ export default function Mods() {
           <button type="button" onClick={reload}>Try again</button>
         </>
       )}
-      {!error && data === null && <p>Loading mods…</p>}
+      {!error && data === null && <p role="status">Loading mods…</p>}
       {data !== null && (
         <>
           <h2>My mods</h2>

@@ -4,18 +4,28 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, error, loading, refresh, logout } = useAuth();
   const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [retrying, setRetrying] = useState(false);
 
   async function handleSignOut() {
     setSignOutError(null);
+    setSigningOut(true);
     try {
       await logout();
       navigate('/');
     } catch (err) {
       setSignOutError(err.message);
     }
+    setSigningOut(false);
+  }
+
+  async function retry() {
+    setRetrying(true);
+    await refresh(); // clears the error on success, sets it again on failure
+    setRetrying(false);
   }
 
   return (
@@ -34,8 +44,8 @@ export default function Layout() {
               </nav>
               <span className="user-name">{user.displayName}</span>
               {user.isDemo && <span className="badge">Demo</span>}
-              <button type="button" className="secondary" onClick={handleSignOut}>
-                Sign out
+              <button type="button" className="secondary" onClick={handleSignOut} disabled={signingOut}>
+                {signingOut ? 'Signing out…' : 'Sign out'}
               </button>
             </div>
           )}
@@ -45,7 +55,15 @@ export default function Layout() {
         )}
       </header>
       <main className="container">
-        <Outlet />
+        {/* The first /api/me failed, so we do not know whether anyone is signed in: say so instead of a wrong page. */}
+        {!loading && !user && error ? (
+          <section>
+            <p className="error" role="alert">Could not reach the server.</p>
+            <button type="button" onClick={retry} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</button>
+          </section>
+        ) : (
+          <Outlet />
+        )}
       </main>
     </>
   );

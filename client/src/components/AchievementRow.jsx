@@ -1,9 +1,10 @@
 // One achievement in the Game Detail list: icon, name, description, rarity and unlock status.
 // `action` is an optional node shown on the right (the challenge editor passes an "Add" button).
+// `showRarity` is false for mod achievements: Steam has no global percentage for them, so "Rarity unknown" would be noise.
 // `synced` is false when this user has not synced the game yet: their progress is unknown, so never say "Locked".
 import { formatDate, formatRarity } from '../lib/format.js';
 
-export default function AchievementRow({ achievement, action, synced = true }) {
+export default function AchievementRow({ achievement, action, synced = true, showRarity = true }) {
   const { name, description, iconUrl, hidden, globalPct, unlocked, unlockedAt } = achievement;
 
   let status = synced ? 'Locked' : 'Not synced';
@@ -31,7 +32,7 @@ export default function AchievementRow({ achievement, action, synced = true }) {
           {name} {hidden && <span className="badge">Hidden</span>}
         </h3>
         {text !== '' && <p className="muted">{text}</p>}
-        <p className="muted">{formatRarity(globalPct)} · {status}</p>
+        <p className="muted">{showRarity && `${formatRarity(globalPct)} · `}{status}</p>
       </div>
       {action}
     </li>

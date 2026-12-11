@@ -26,7 +26,7 @@ export default function NewMod() {
       </section>
     );
   }
-  if (games.data === null) return <section>{backLink}<p>Loading your games…</p></section>;
+  if (games.data === null) return <section>{backLink}<p role="status">Loading your games…</p></section>;
 
   if (games.data.games.length === 0) {
     return (

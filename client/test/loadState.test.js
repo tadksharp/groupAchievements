@@ -6,22 +6,22 @@ import { stateAfterError, visibleLoad, readBrowseFilters, isChallengeId } from '
 const stored = { key: '/a#0', data: { x: 1 }, error: null, status: null };
 
 test('visibleLoad shows the stored result for the same key', () => {
-  assert.deepEqual(visibleLoad(stored, '/a#0'), { data: { x: 1 }, error: null, status: null });
+  assert.deepEqual(visibleLoad(stored, '/a#0'), { data: { x: 1 }, error: null, status: null, refreshFailed: false });
 });
 
 test('visibleLoad shows loading for another path or another reload count', () => {
-  const loading = { data: null, error: null, status: null };
+  const loading = { data: null, error: null, status: null, refreshFailed: false };
   assert.deepEqual(visibleLoad(stored, '/b#0'), loading);
   assert.deepEqual(visibleLoad(stored, '/a#1'), loading);
 });
 
 test('visibleLoad shows nothing before the first result', () => {
-  assert.deepEqual(visibleLoad({ key: null, data: null, error: null, status: null }, '/a#0'), { data: null, error: null, status: null });
+  assert.deepEqual(visibleLoad({ key: null, data: null, error: null, status: null }, '/a#0'), { data: null, error: null, status: null, refreshFailed: false });
 });
 
 test('visibleLoad passes an error and its status through', () => {
   const failed = { key: '/a#0', data: null, error: 'Nope', status: 404 };
-  assert.deepEqual(visibleLoad(failed, '/a#0'), { data: null, error: 'Nope', status: 404 });
+  assert.deepEqual(visibleLoad(failed, '/a#0'), { data: null, error: 'Nope', status: 404, refreshFailed: false });
 });
 
 test('readBrowseFilters reads the three filters and lowercases the tag', () => {
@@ -36,7 +36,7 @@ test('isChallengeId accepts positive whole numbers only', () => {
 });
 
 test('stateAfterError keeps the data on screen when a quiet reload fails (same key)', () => {
-  assert.equal(stateAfterError(stored, '/a#0', true, new Error('Boom')), stored);
+  assert.equal(stateAfterError(stored, '/a#0', true, new Error('Boom')).data, stored.data);
 });
 
 test('stateAfterError shows the error when a quiet reload fails but nothing is on screen yet', () => {
@@ -62,4 +62,9 @@ test('stateAfterError shows the error when the key is new (first load, reload() 
 test('stateAfterError replaces an earlier error for the same key and defaults status to null', () => {
   const earlier = { key: '/a#0', data: null, error: 'Old', status: 500 };
   assert.deepEqual(stateAfterError(earlier, '/a#0', false, new Error('New')), { key: '/a#0', data: null, error: 'New', status: null });
+});
+
+test('a quiet reload that fails keeps the data and raises the refreshFailed flag', () => {
+  const next = stateAfterError(stored, '/a#0', true, new Error('Boom'));
+  assert.deepEqual(visibleLoad(next, '/a#0'), { data: { x: 1 }, error: null, status: null, refreshFailed: true });
 });

@@ -2,7 +2,8 @@
 import { Link } from 'react-router-dom';
 import { formatRarity } from '../lib/format.js';
 
-export default function ChallengeItemRow({ item }) {
+// `position` is the 1-based place in the challenge's order (the list's own numbers are hidden by the list reset).
+export default function ChallengeItemRow({ item, position }) {
   const { name, description, iconUrl, hidden, globalPct, unlocked, inLibrary, gameName, gameAppId, note } = item;
 
   // Three states. An achievement from a game the viewer does not own can never be unlocked by them yet.
@@ -29,7 +30,7 @@ export default function ChallengeItemRow({ item }) {
       )}
       <div className="achievement-body">
         <h3 className="achievement-name">
-          {name} {hidden && <span className="badge">Hidden</span>}
+          {position}. {name} {hidden && <span className="badge">Hidden</span>}
         </h3>
         {text !== '' && <p className="muted">{text}</p>}
         {note !== '' && <p className="item-note">{note}</p>}

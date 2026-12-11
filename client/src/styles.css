@@ -354,6 +354,9 @@ button.danger { background: var(--danger); }
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* Test Console: the request log. <pre> blocks wrap long lines (curl text, JSON) instead of widening the page. */
@@ -388,3 +391,6 @@ input[type="password"] {
   width: 100%;
   max-width: 600px;
 }
+
+/* Demo-only "Reset sample data" block on the Library and Test Console pages. */
+.reset-sample { margin: 0.75rem 0; }

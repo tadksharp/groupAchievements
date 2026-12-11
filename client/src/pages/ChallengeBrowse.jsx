@@ -79,7 +79,7 @@ export default function ChallengeBrowse() {
           </div>
         </>
       )}
-      {!list.error && challenges === null && <p>Loading challenges…</p>}
+      {!list.error && challenges === null && <p role="status">Loading challenges…</p>}
       {challenges !== null && challenges.length === 0 && (
         anyFilter
           ? <p className="muted">No challenges match these filters.</p>
@@ -88,7 +88,7 @@ export default function ChallengeBrowse() {
       {challenges !== null && challenges.length > 0 && (
         <>
           <h2>Results</h2>
-          <p className="muted">
+          <p className="muted" role="status">
             Showing {challenges.length} {challenges.length === 1 ? 'challenge' : 'challenges'}
             {challenges.length === 100 && `. ${LIST_LIMIT_NOTE}`}
           </p>

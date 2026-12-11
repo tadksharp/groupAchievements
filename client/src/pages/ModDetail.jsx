@@ -5,6 +5,7 @@ import LinkTokenPanel from '../components/LinkTokenPanel.jsx';
 import ModAchievementsEditor from '../components/ModAchievementsEditor.jsx';
 import ModDetailsForm from '../components/ModDetailsForm.jsx';
 import ModKeys from '../components/ModKeys.jsx';
+import RefreshFailedNotice from '../components/RefreshFailedNotice.jsx';
 import { isChallengeId } from '../lib/loadState.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
 import NotFound from './NotFound.jsx';
@@ -17,7 +18,7 @@ export default function ModDetail() {
 }
 
 function ModView({ id }) {
-  const { data, error, status, reload, reloadQuietly } = useApiLoad(`/mods/${id}`);
+  const { data, error, status, refreshFailed, reload, reloadQuietly } = useApiLoad(`/mods/${id}`);
   const backLink = <Link to="/mods">← Mods</Link>;
 
   if (error) {
@@ -30,13 +31,14 @@ function ModView({ id }) {
       </section>
     );
   }
-  if (data === null) return <section>{backLink}<p>Loading mod…</p></section>;
+  if (data === null) return <section>{backLink}<p role="status">Loading mod…</p></section>;
 
   const { mod } = data;
   return (
     <section>
       {backLink}
       <h1>{mod.name}</h1>
+      {refreshFailed && <RefreshFailedNotice onRetry={reloadQuietly} />}
       <p className="muted">for {mod.parentGame.name} · by {mod.authorName}</p>
       {mod.description !== '' && <p>{mod.description}</p>}
       {!mod.parentInLibrary && (
@@ -60,7 +62,7 @@ function ModView({ id }) {
           ) : (
             <ol className="achievement-list">
               {mod.achievements.map((a) => (
-                <AchievementRow key={a.id} achievement={{ ...a, iconUrl: null, globalPct: null }} />
+                <AchievementRow key={a.id} achievement={{ ...a, iconUrl: null, globalPct: null }} showRarity={false} />
               ))}
             </ol>
           )}

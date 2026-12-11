@@ -11,9 +11,10 @@ import ConsoleLog from './ConsoleLog.jsx';
 
 const LOG_LIMIT = 20;
 
-export default function ConsoleSession({ modId }) {
+// onGone() runs when the mod no longer exists: the page clears its selection and reloads the mod list.
+export default function ConsoleSession({ modId, onGone }) {
   const { refresh } = useAuth();
-  const { data, error: loadError, reload } = useApiLoad(`/mods/${modId}`);
+  const { data, error: loadError, status, reload } = useApiLoad(`/mods/${modId}`);
   const [key, setKey] = useState('');
   const [token, setToken] = useState('');
   const [pick, setPick] = useState(''); // chosen achievement apiName; '' = the first one
@@ -24,8 +25,11 @@ export default function ConsoleSession({ modId }) {
   const [unlockNote, setUnlockNote] = useState(null); // null, 'new' or 'again': what the latest unlock call reported
   const nextId = useRef(1); // React keys for log entries
 
+  if (status === 404) {
+    return <><p className="error" role="alert">This mod no longer exists.</p><button type="button" onClick={onGone}>Choose another mod</button></>;
+  }
   if (loadError) return <><p className="error" role="alert">{loadError}</p><button type="button" onClick={reload}>Try again</button></>;
-  if (data === null) return <p>Loading mod…</p>;
+  if (data === null) return <p role="status">Loading mod…</p>;
   const { mod } = data;
   const achievements = mod.achievements;
   const chosen = pick === '' ? (achievements[0]?.apiName ?? '') : pick;

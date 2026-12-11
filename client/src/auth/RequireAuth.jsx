@@ -6,7 +6,7 @@ export default function RequireAuth() {
   const { user, loading } = useAuth();
 
   // Wait for /api/me first, otherwise a refresh on /library would bounce signed-in users away.
-  if (loading) return <p>Loading…</p>;
+  if (loading) return <p role="status">Loading…</p>;
   if (!user) return <Navigate to="/" replace />;
   return <Outlet />;
 }

@@ -9,6 +9,7 @@ export const PRIVATE_ACHIEVEMENTS_MESSAGE =
 export default function useBulkSync({ onGameSynced, onUnauthorized }) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(null); // { done, total, name } while running
+  const [stopping, setStopping] = useState(false); // Stop was pressed; true until the loop ends
   // Once finished: { text, fatal, sawPrivate }. text is the counts line, fatal is the message that
   // ended the loop early (or null), sawPrivate is true if any game's progress was hidden.
   const [summary, setSummary] = useState(null);
@@ -28,12 +29,14 @@ export default function useBulkSync({ onGameSynced, onUnauthorized }) {
 
   function stop() {
     stopRef.current = true;
+    setStopping(true); // the current request still finishes, so the page shows "Stopping…" meanwhile
   }
 
   // Requests are sequential on purpose: Steam rate limits, and each request must fit
   // a serverless time limit. `games` is the list to sync, already in the order to sync it.
   async function start(games) {
     stopRef.current = false;
+    setStopping(false);
     setRunning(true);
     setSummary(null);
     let synced = 0;
@@ -86,10 +89,11 @@ export default function useBulkSync({ onGameSynced, onUnauthorized }) {
       `${stopped ? 'Stopped. ' : ''}Synced ${synced} ${synced === 1 ? 'game' : 'games'}` +
       (failed > 0 ? `, ${failed} failed (${lastError}).` : '.');
     setRunning(false);
+    setStopping(false);
     setProgress(null);
     // Both are kept: the counts say what got done, the fatal message says why the loop ended.
     setSummary({ text: counts, fatal, sawPrivate });
   }
 
-  return { running, progress, summary, start, stop };
+  return { running, stopping, progress, summary, start, stop };
 }

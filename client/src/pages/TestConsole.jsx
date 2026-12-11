@@ -2,6 +2,7 @@
 // This page is step 1 (choose a mod); ConsoleSession does the rest and is keyed by the mod id.
 import { useSearchParams } from 'react-router-dom';
 import ConsoleSession from '../components/ConsoleSession.jsx';
+import ResetSampleData from '../components/ResetSampleData.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApiLoad } from '../lib/useApiLoad.js';
 
@@ -13,7 +14,7 @@ export default function TestConsole() {
   if (mods.error) {
     return <section><h1>Mod test console</h1><p className="error" role="alert">{mods.error}</p><button type="button" onClick={mods.reload}>Try again</button></section>;
   }
-  if (mods.data === null) return <section><h1>Mod test console</h1><p>Loading mods…</p></section>;
+  if (mods.data === null) return <section><h1>Mod test console</h1><p role="status">Loading mods…</p></section>;
 
   const list = mods.data.mods;
   // An id that is not in the list (or not a number) leaves "Choose a mod…" selected.
@@ -26,6 +27,8 @@ export default function TestConsole() {
     <section>
       <h1>Mod test console</h1>
       <p>This page plays the part of a game mod. It calls the public mod API with an API key and your link token, exactly as a real mod would.</p>
+      {/* A reset gives the sample mods new ids, so clear the selection and reload the list. */}
+      <ResetSampleData onDone={() => { choose(''); mods.reload(); }} />
       {user.isDemo && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one. Earlier visitors may already have unlocked the sample achievements.</p>}
 
       <h2>1. Mod</h2>
@@ -40,7 +43,7 @@ export default function TestConsole() {
           </select>
         </label>
       )}
-      {selected !== '' && <ConsoleSession key={selected} modId={selected} />}
+      {selected !== '' && <ConsoleSession key={selected} modId={selected} onGone={() => { choose(''); mods.reload(); }} />}
     </section>
   );
 }

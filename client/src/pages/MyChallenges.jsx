@@ -21,7 +21,7 @@ export default function MyChallenges() {
           <button type="button" onClick={mine.reload}>Try again</button>
         </>
       )}
-      {!mine.error && mine.data === null && <p>Loading your challenges…</p>}
+      {!mine.error && mine.data === null && <p role="status">Loading your challenges…</p>}
       {mine.data !== null && mine.data.challenges.length === 0 && (
         <p className="muted">You have not made any challenges yet.</p>
       )}
@@ -45,7 +45,7 @@ export default function MyChallenges() {
           <button type="button" onClick={joined.reload}>Try again</button>
         </>
       )}
-      {!joined.error && joined.data === null && <p>Loading joined challenges…</p>}
+      {!joined.error && joined.data === null && <p role="status">Loading joined challenges…</p>}
       {joined.data !== null && joined.data.challenges.length === 0 && (
         <p className="muted">
           You have not joined any challenges yet. <Link to="/challenges">Browse challenges</Link> to find one.

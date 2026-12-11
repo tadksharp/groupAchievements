@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function Landing() {
-  const { user, loginDemo } = useAuth();
+  const { user, loading, loginDemo } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -13,6 +13,8 @@ export default function Landing() {
   // The server sends failed Steam logins back here with ?error=steam_login_failed.
   const steamFailed = searchParams.get('error') === 'steam_login_failed';
 
+  // Wait for /api/me first, so a signed-in visitor never sees this page flash before being sent on.
+  if (loading) return <p role="status">Loading…</p>;
   // Already signed in: skip the landing page.
   if (user) return <Navigate to="/library" replace />;
 
