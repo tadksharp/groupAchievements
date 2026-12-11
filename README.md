@@ -294,7 +294,7 @@ Postgres on Neon (`group-achievements-db`, free plan), created through the Verce
 
 ### Running migrations against production
 
-Migrations do not run on deploy. Run them from your machine against the direct connection. Both 001 and 002 are applied in production.
+Migrations do not run on deploy. Run them from your machine against the direct connection. Migrations 001, 002 and 003 are applied in production, and production has been seeded with the sample data.
 
 ```powershell
 vercel env pull .vercel/.env.production.local --environment=production
