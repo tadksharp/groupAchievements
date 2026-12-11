@@ -317,3 +317,11 @@ button.danger { background: var(--danger); }
 
 /* Green-ish "Completed" badge so it stands apart from tag badges. */
 .badge-done { background: #2e9d5b; }
+
+/* Challenge Detail: the creator's note on an item, styled as a quote. */
+.item-note {
+  margin: 0.25rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+  font-style: italic;
+}

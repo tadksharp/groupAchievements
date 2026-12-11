@@ -1,0 +1,109 @@
+// Challenge Detail (/challenges/:id): the challenge, the viewer's own progress, and join / leave.
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import ChallengeItemRow from '../components/ChallengeItemRow.jsx';
+import ProgressBar from '../components/ProgressBar.jsx';
+import { completionPercent, formatDate } from '../lib/format.js';
+import { useApiLoad } from '../lib/useApiLoad.js';
+
+// The key gives each challenge fresh state (busy flag, error, override) when the id in the URL changes.
+export default function ChallengeDetail() {
+  const { id } = useParams();
+  return <ChallengeView key={id} id={id} />;
+}
+
+function ChallengeView({ id }) {
+  const { refresh } = useAuth();
+  const { data, error, status, reload } = useApiLoad(`/challenges/${id}`);
+  const [busy, setBusy] = useState(false); // true while a join or leave request runs
+  const [actionError, setActionError] = useState(null);
+  // The challenge from the last join response, remembered with the load it replaced.
+  // Once a reload gives a new `data` object, base no longer matches and the override is ignored.
+  const [override, setOverride] = useState(null);
+  const backLink = <Link to="/challenges">← Challenges</Link>;
+
+  if (error) {
+    const missing = status === 404 || status === 400;
+    return (
+      <section>
+        {backLink}
+        <p className="error" role="alert">{error}</p>
+        {!missing && <button type="button" onClick={reload}>Try again</button>}
+      </section>
+    );
+  }
+  if (data === null) return <section>{backLink}<p>Loading challenge…</p></section>;
+
+  const c = override && override.base === data ? override.challenge : data.challenge;
+  const percent = completionPercent(c.unlockedCount, c.itemCount);
+
+  // Join keeps the page on screen by using the response; leave reloads (the hook shows "Loading…" briefly).
+  async function changeMembership(joining) {
+    setBusy(true);
+    setActionError(null);
+    try {
+      if (joining) {
+        const result = await api(`/challenges/${id}/join`, { method: 'POST' });
+        setOverride({ base: data, challenge: result.challenge });
+      } else {
+        await api(`/challenges/${id}/join`, { method: 'DELETE' });
+        reload();
+      }
+    } catch (err) {
+      if (err.status === 401) refresh();
+      else setActionError(err.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section>
+      {backLink}
+      <h1>{c.name}</h1>
+      {c.quote !== '' && <p className="muted">{c.quote}</p>}
+      <p className="muted">
+        by {c.creatorName} · Difficulty {c.difficulty} / 5 · {c.participantCount} joined
+      </p>
+      <p className="tag-list">
+        {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
+        {!c.isPublic && <span className="badge">Private</span>}
+      </p>
+      {c.isOwner && <Link className="button" to={`/challenges/${c.id}/edit`}>Edit</Link>}
+
+      <h2>Your progress</h2>
+      {c.itemCount === 0 ? (
+        <p className="muted">This challenge has no achievements yet.</p>
+      ) : (
+        <>
+          <ProgressBar percent={percent} label={`${c.name} progress`} />
+          <p className="muted">{c.unlockedCount} / {c.itemCount} achievements ({percent}%)</p>
+          {c.completedAt && <p><span className="badge badge-done">Completed on {formatDate(c.completedAt)}</span></p>}
+        </>
+      )}
+      <p className="muted">Progress updates when you sync a game on the Library or game page.</p>
+
+      <div className="button-row">
+        {c.joined ? (
+          <>
+            <span>You joined on {formatDate(c.joinedAt)}</span>
+            <button type="button" className="secondary" disabled={busy} onClick={() => changeMembership(false)}>
+              {busy ? 'Leaving…' : 'Leave challenge'}
+            </button>
+          </>
+        ) : (
+          <button type="button" disabled={busy} onClick={() => changeMembership(true)}>
+            {busy ? 'Joining…' : 'Join challenge'}
+          </button>
+        )}
+        {actionError && <p className="error" role="alert">{actionError}</p>}
+      </div>
+
+      <h2>Achievements</h2>
+      <ol className="achievement-list">
+        {c.items.map((item) => <ChallengeItemRow key={item.achievementId} item={item} />)}
+      </ol>
+    </section>
+  );
+}

@@ -4,6 +4,7 @@ import Layout from './components/Layout.jsx';
 import RequireAuth from './auth/RequireAuth.jsx';
 import Landing from './pages/Landing.jsx';
 import ChallengeBrowse from './pages/ChallengeBrowse.jsx';
+import ChallengeDetail from './pages/ChallengeDetail.jsx';
 import ChallengeEditor from './pages/ChallengeEditor.jsx';
 import GameDetail from './pages/GameDetail.jsx';
 import Library from './pages/Library.jsx';
@@ -21,7 +22,8 @@ export default function App() {
           <Route path="/challenges" element={<ChallengeBrowse />} />
           <Route path="/challenges/mine" element={<MyChallenges />} />
           <Route path="/challenges/new" element={<ChallengeEditor />} />
-          <Route path="/challenges/:id/edit" element={<ChallengeEditor />} />
+          <Route path="/challenges/:id" element={<ChallengeDetail />} />
+          <Route path="/challenges/:id/edit"element={<ChallengeEditor />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

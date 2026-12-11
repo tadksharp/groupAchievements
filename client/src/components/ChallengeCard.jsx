@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import ProgressBar from './ProgressBar.jsx';
 import { completionPercent } from '../lib/format.js';
 
-export default function ChallengeCard({ challenge: c, to }) {
+// `extra` is an optional node shown at the bottom (My challenges passes a "View" link).
+export default function ChallengeCard({ challenge: c, to, extra }) {
   // Build the "Difficulty 3 / 5 · 5 achievements · 12 joined" line from only the parts that exist.
   const facts = [`Difficulty ${c.difficulty} / 5`];
   if (c.itemCount !== undefined) facts.push(`${c.itemCount} ${c.itemCount === 1 ? 'achievement' : 'achievements'}`);
@@ -34,6 +35,7 @@ export default function ChallengeCard({ challenge: c, to }) {
         </>
       )}
       {c.completedAt && <p className="tag-list"><span className="badge badge-done">Completed</span></p>}
+      {extra && <p className="muted">{extra}</p>}
     </li>
   );
 }

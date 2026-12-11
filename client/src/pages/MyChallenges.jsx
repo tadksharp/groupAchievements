@@ -1,73 +1,57 @@
-// The signed-in user's own challenges, each linking to its editor.
-import { useEffect, useState } from 'react';
+// The signed-in user's own challenges (each links to its editor) and the challenges they joined.
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
-import { useAuth } from '../auth/AuthContext.jsx';
+import ChallengeCard from '../components/ChallengeCard.jsx';
+import { useApiLoad } from '../lib/useApiLoad.js';
 
 export default function MyChallenges() {
-  const { refresh } = useAuth();
-  const [challenges, setChallenges] = useState(null); // null = still loading
-  const [loadError, setLoadError] = useState(null);
-  const [reloadCount, setReloadCount] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false; // the page may unmount before the response arrives
-    api('/challenges/mine')
-      .then((result) => {
-        if (cancelled) return;
-        setChallenges(result.challenges);
-        setLoadError(null);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err.status === 401) refresh();
-        setLoadError(err.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadCount]); // refresh is only called here, never a reason to reload
-
-  if (loadError) {
-    return (
-      <section>
-        <h1>My challenges</h1>
-        <p className="error" role="alert">{loadError}</p>
-        <button type="button" onClick={() => { setLoadError(null); setReloadCount((n) => n + 1); }}>
-          Try again
-        </button>
-      </section>
-    );
-  }
-  if (challenges === null) {
-    return (
-      <section>
-        <h1>My challenges</h1>
-        <p>Loading your challenges…</p>
-      </section>
-    );
-  }
+  const mine = useApiLoad('/challenges/mine');
+  const joined = useApiLoad('/challenges?joined=1');
 
   return (
     <section>
       <h1>My challenges</h1>
       <Link className="button" to="/challenges/new">New challenge</Link>
-      {challenges.length === 0 && <p className="muted">You have not made any challenges yet.</p>}
-      {challenges.length > 0 && (
+
+      {mine.error && (
+        <>
+          <p className="error" role="alert">{mine.error}</p>
+          <button type="button" onClick={mine.reload}>Try again</button>
+        </>
+      )}
+      {!mine.error && mine.data === null && <p>Loading your challenges…</p>}
+      {mine.data !== null && mine.data.challenges.length === 0 && (
+        <p className="muted">You have not made any challenges yet.</p>
+      )}
+      {mine.data !== null && mine.data.challenges.length > 0 && (
         <ul className="achievement-list challenge-list">
-          {challenges.map((c) => (
-            <li key={c.id} className="challenge-card">
-              <h2 className="challenge-name"><Link to={`/challenges/${c.id}/edit`}>{c.name}</Link></h2>
-              {c.quote !== '' && <p className="muted">{c.quote}</p>}
-              <p className="muted">
-                Difficulty {c.difficulty} / 5 · {c.itemCount} {c.itemCount === 1 ? 'achievement' : 'achievements'} · {c.isPublic ? 'Public' : 'Private'}
-              </p>
-              {c.tags.length > 0 && (
-                <p className="tag-list">
-                  {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
-                </p>
-              )}
-            </li>
+          {mine.data.challenges.map((c) => (
+            <ChallengeCard
+              key={c.id}
+              challenge={c}
+              to={`/challenges/${c.id}/edit`}
+              extra={<Link to={`/challenges/${c.id}`}>View</Link>}
+            />
+          ))}
+        </ul>
+      )}
+
+      <h2>Challenges I joined</h2>
+      {joined.error && (
+        <>
+          <p className="error" role="alert">{joined.error}</p>
+          <button type="button" onClick={joined.reload}>Try again</button>
+        </>
+      )}
+      {!joined.error && joined.data === null && <p>Loading joined challenges…</p>}
+      {joined.data !== null && joined.data.challenges.length === 0 && (
+        <p className="muted">
+          You have not joined any challenges yet. <Link to="/challenges">Browse challenges</Link> to find one.
+        </p>
+      )}
+      {joined.data !== null && joined.data.challenges.length > 0 && (
+        <ul className="achievement-list challenge-list">
+          {joined.data.challenges.map((c) => (
+            <ChallengeCard key={c.id} challenge={c} to={`/challenges/${c.id}`} />
           ))}
         </ul>
       )}

@@ -82,6 +82,7 @@ function EditChallenge({ id }) {
     <section>
       {backLink}
       <h1>Edit challenge</h1>
+      <p><Link to={`/challenges/${id}`}>View challenge</Link></p>
       {/* A disabled fieldset disables every control inside it, so edits made during a save cannot be lost. */}
       <fieldset disabled={busy} className="plain-fieldset">
         <ChallengeDetailsForm value={editor.details} onChange={editor.changeDetails} />
