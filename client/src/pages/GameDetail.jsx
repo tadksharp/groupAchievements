@@ -96,32 +96,32 @@ function GameDetailPage({ appId }) {
   return (
     <section>
       {backLink}
-      <div className="game-header">
-        {game.iconUrl ? (
-          <img className="achievement-icon" src={game.iconUrl} alt="" width="48" height="48" />
-        ) : (
-          <span className="achievement-icon achievement-icon-placeholder" />
-        )}
-        <div>
-          <h1>{game.name}</h1>
-          <p className="muted">{formatPlaytime(game.playtimeMinutes)}</p>
+      <div className="card card-hero game-hero">
+        <div className="game-hero-head">
+          <span className="icon-tile game-hero-icon">
+            {game.iconUrl && <img src={game.iconUrl} alt="" width="64" height="64" />}
+          </span>
+          <div className="game-hero-title">
+            <h1 className="page-title">{game.name}</h1>
+            <p className="muted">{formatPlaytime(game.playtimeMinutes)}</p>
+          </div>
         </div>
-      </div>
 
-      {game.lastSyncedAt !== null && game.achievementCount > 0 && (
-        <>
-          <ProgressBar percent={percent} label={`${game.name} completion`} />
-          <p className="muted">{game.unlockedCount} / {game.achievementCount} ({percent}%)</p>
-        </>
-      )}
-      {!user.isDemo && (
-        <button type="button" onClick={syncGame} disabled={syncing}>
-          {syncing ? 'Syncing…' : 'Sync this game'}
-        </button>
-      )}
-      {syncMessage && (
-        <p className={syncMessage.error ? 'error' : 'muted'} role="alert">{syncMessage.text}</p>
-      )}
+        {game.lastSyncedAt !== null && game.achievementCount > 0 && (
+          <div className="game-hero-progress">
+            <p className="muted">{game.unlockedCount} / {game.achievementCount} ({percent}%)</p>
+            <ProgressBar percent={percent} label={`${game.name} completion`} />
+          </div>
+        )}
+        {!user.isDemo && (
+          <button type="button" className="game-hero-sync" onClick={syncGame} disabled={syncing}>
+            {syncing ? 'Syncing…' : 'Sync this game'}
+          </button>
+        )}
+        {syncMessage && (
+          <p className={syncMessage.error ? 'error' : 'muted'} role="alert">{syncMessage.text}</p>
+        )}
+      </div>
 
       {game.lastSyncedAt === null && <p className="muted">This game has not been synced yet.</p>}
       {game.lastSyncedAt !== null && game.achievementCount === 0 && (
@@ -130,7 +130,7 @@ function GameDetailPage({ appId }) {
 
       {achievements.length > 0 && (
         <>
-          <h2>Achievements</h2>
+          <h2 className="section-title">Achievements</h2>
           <div className="controls">
             <label>
               Show
@@ -157,7 +157,7 @@ function GameDetailPage({ appId }) {
           {shown.length === 0 ? (
             <p className="muted">No achievements match.</p>
           ) : (
-            <ul className="achievement-list">
+            <ul className="card-grid">
               {shown.map((achievement) => (
                 <AchievementRow key={achievement.id} achievement={achievement} synced={synced} />
               ))}
@@ -168,11 +168,11 @@ function GameDetailPage({ appId }) {
 
       {modAchievements.length > 0 && (
         <>
-          <h2>Mod achievements</h2>
+          <h2 className="section-title">Mod achievements</h2>
           {groupByMod(modAchievements).map((group) => (
             <div key={group.modId}>
-              <h3><Link to={`/mods/${group.modId}`}>{group.modName}</Link></h3>
-              <ul className="achievement-list">
+              <h3 className="section-title mod-group-title"><Link to={`/mods/${group.modId}`}>{group.modName}</Link></h3>
+              <ul className="card-grid">
                 {/* synced is always true: a mod unlock does not depend on a Steam sync */}
                 {group.achievements.map((a) => <AchievementRow key={a.id} achievement={a} synced showRarity={false} />)}
               </ul>

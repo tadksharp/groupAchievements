@@ -53,7 +53,7 @@ export default function ResetSampleData({ onDone }) {
       ) : (
         <>
           {done && <p role="status">Sample data reset.</p>}
-          <button type="button" className="secondary" disabled={busy} onClick={() => { setDone(false); setConfirming(true); }}>Reset sample data</button>
+          <button type="button" className="secondary compact" disabled={busy} onClick={() => { setDone(false); setConfirming(true); }}>Reset sample data</button>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

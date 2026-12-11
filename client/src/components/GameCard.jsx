@@ -17,21 +17,19 @@ export default function GameCard({ game, canSync, busy, syncing, error, onSync }
   } else {
     progress = (
       <>
-        <ProgressBar percent={percent} label={`${game.name} completion`} />
         <p className="muted">{summary}</p>
+        <ProgressBar percent={percent} label={`${game.name} completion`} />
       </>
     );
   }
 
   return (
-    <li className="game-card">
+    <li className="card game-card">
       <div className="game-card-head">
-        {game.iconUrl ? (
-          <img className="game-icon" src={game.iconUrl} alt="" width="32" height="32" loading="lazy" />
-        ) : (
-          <span className="game-icon game-icon-placeholder" />
-        )}
-        <div>
+        <span className="icon-tile game-card-icon">
+          {game.iconUrl && <img src={game.iconUrl} alt="" width="40" height="40" loading="lazy" />}
+        </span>
+        <div className="game-card-title">
           <h2 className="game-name"><Link to={`/games/${game.appId}`}>{game.name}</Link></h2>
           <p className="muted">{formatPlaytime(game.playtimeMinutes)}</p>
         </div>
@@ -40,7 +38,7 @@ export default function GameCard({ game, canSync, busy, syncing, error, onSync }
       {canSync && (
         <button
           type="button"
-          className="secondary"
+          className="secondary compact"
           onClick={() => onSync(game.appId)}
           disabled={busy}
           aria-label={`Sync ${game.name}`}

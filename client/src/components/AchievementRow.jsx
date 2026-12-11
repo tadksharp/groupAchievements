@@ -3,6 +3,7 @@
 // `showRarity` is false for mod achievements: Steam has no global percentage for them, so "Rarity unknown" would be noise.
 // `synced` is false when this user has not synced the game yet: their progress is unknown, so never say "Locked".
 import { formatDate, formatRarity } from '../lib/format.js';
+import StatusIcon from './StatusIcon.jsx';
 
 export default function AchievementRow({ achievement, action, synced = true, showRarity = true }) {
   const { name, description, iconUrl, hidden, globalPct, unlocked, unlockedAt } = achievement;
@@ -14,25 +15,27 @@ export default function AchievementRow({ achievement, action, synced = true, sho
   const text = description === '' && hidden ? 'Hidden achievement: the description is secret.' : description;
 
   return (
-    <li className="achievement-row">
-      {iconUrl ? (
-        <img
-          className={unlocked || !synced ? 'achievement-icon' : 'achievement-icon locked'}
-          src={iconUrl}
-          alt=""
-          width="48"
-          height="48"
-          loading="lazy"
-        />
-      ) : (
-        <span className="achievement-icon achievement-icon-placeholder" />
-      )}
-      <div className="achievement-body">
+    <li className="card achievement-card">
+      <span className={unlocked ? 'icon-tile unlocked' : 'icon-tile'}>
+        {iconUrl ? (
+          <img
+            className={unlocked || !synced ? undefined : 'locked'}
+            src={iconUrl}
+            alt=""
+            width="48"
+            height="48"
+            loading="lazy"
+          />
+        ) : (
+          <StatusIcon unlocked={unlocked} />
+        )}
+      </span>
+      <div className="achievement-card-body">
         <h3 className="achievement-name">
-          {name} {hidden && <span className="badge">Hidden</span>}
+          {name} {hidden && <span className="pill">Hidden</span>}
         </h3>
-        {text !== '' && <p className="muted">{text}</p>}
-        <p className="muted">{showRarity && `${formatRarity(globalPct)} · `}{status}</p>
+        {text !== '' && <p className="achievement-text">{text}</p>}
+        <p className="achievement-meta">{showRarity && `${formatRarity(globalPct)} · `}{status}</p>
       </div>
       {action}
     </li>

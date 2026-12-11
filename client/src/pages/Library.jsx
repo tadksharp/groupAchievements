@@ -95,7 +95,7 @@ export default function Library() {
   if (loadError) {
     return (
       <section>
-        <h1>Library</h1>
+        <h1 className="page-title">Library</h1>
         <p className="error" role="alert">{loadError}</p>
         <button type="button" onClick={() => { setLoadError(null); setReloadCount((n) => n + 1); }}>
           Try again
@@ -106,7 +106,7 @@ export default function Library() {
   if (data === null) {
     return (
       <section>
-        <h1>Library</h1>
+        <h1 className="page-title">Library</h1>
         <p role="status">Loading your library…</p>
       </section>
     );
@@ -119,7 +119,7 @@ export default function Library() {
 
   return (
     <section>
-      <h1>Library</h1>
+      <h1 className="page-title">Library</h1>
 
       {user.isDemo ? (
         <>
@@ -128,12 +128,8 @@ export default function Library() {
           <ResetSampleData onDone={() => setReloadCount((n) => n + 1)} />
         </>
       ) : (
-        <div className="toolbar">
-          {firstRun && (
-            <div className="panel">
-              <h2>Sync your Steam library to get started</h2>
-            </div>
-          )}
+        <div className="card sync-card">
+          {firstRun && <h2 className="sync-heading">Sync your Steam library to get started</h2>}
           <div className="button-row">
             <button type="button" onClick={syncLibrary} disabled={busy}>
               {libraryBusy ? 'Syncing…' : 'Sync library'}
