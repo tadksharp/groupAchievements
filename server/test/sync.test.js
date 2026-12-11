@@ -41,8 +41,14 @@ async function signInDemo() {
   return cookieFrom(res);
 }
 
-const post = (path, cookie) =>
+const postNow = (path, cookie) =>
   fetch(`${server.url}${path}`, { method: 'POST', headers: cookie ? { cookie } : {} });
+// Most tests sync the same thing twice, so `post` first pretends the last sync was an hour ago (the cooldown tests use postNow).
+async function post(path, cookie) {
+  await pool.query("UPDATE users SET library_synced_at = now() - interval '1 hour' WHERE library_synced_at IS NOT NULL");
+  await pool.query("UPDATE user_games SET last_synced_at = now() - interval '1 hour' WHERE last_synced_at IS NOT NULL");
+  return postNow(path, cookie);
+}
 
 // A fake Steam that answers every endpoint; pass overrides to change single answers.
 function steamWith(overrides = {}) {
@@ -408,4 +414,87 @@ test("one user cannot see or change another user's sync", async () => {
   ]);
   // The second user does not own 620, even though the first one synced it.
   assert.equal((await post('/api/sync/620', second)).status, 404);
+});
+
+test('a second library sync inside 60 seconds is 429 and never calls Steam', async () => {
+  const cookie = await signInSteamUser();
+  const fake = steamWith();
+  assert.equal((await postNow('/api/sync', cookie)).status, 200);
+  const calls = fake.calls.length;
+  const res = await postNow('/api/sync', cookie);
+  assert.equal(res.status, 429);
+  const body = await res.json();
+  assert.match(body.error, /^Synced a moment ago\. Try again in \d+ seconds\.$/);
+  const wait = Number(res.headers.get('retry-after'));
+  assert.ok(wait >= 1 && wait <= 60, `Retry-After was ${wait}`);
+  assert.equal(body.error, `Synced a moment ago. Try again in ${wait} seconds.`);
+  assert.equal(fake.calls.length, calls);
+  // 61 seconds later it works again.
+  await pool.query("UPDATE users SET library_synced_at = now() - interval '61 seconds'");
+  assert.equal((await postNow('/api/sync', cookie)).status, 200);
+});
+
+test('a second sync of the same game inside 30 seconds is 429, a different game is not', async () => {
+  const cookie = await signInSteamUser();
+  const fake = steamWith();
+  await post('/api/sync', cookie);
+  assert.equal((await postNow('/api/sync/620', cookie)).status, 200);
+  const calls = fake.calls.length;
+  const again = await postNow('/api/sync/620', cookie);
+  assert.equal(again.status, 429);
+  const wait = Number(again.headers.get('retry-after'));
+  assert.ok(wait >= 1 && wait <= 30, `Retry-After was ${wait}`);
+  assert.equal((await again.json()).error, `Synced a moment ago. Try again in ${wait} seconds.`);
+  assert.equal(fake.calls.length, calls);
+  // "Sync all games" goes through different games one after another: game 440 is not blocked by 620.
+  assert.equal((await postNow('/api/sync/440', cookie)).status, 200);
+  await pool.query("UPDATE user_games SET last_synced_at = now() - interval '31 seconds'");
+  assert.equal((await postNow('/api/sync/620', cookie)).status, 200);
+});
+
+test('a first-ever sync is never blocked, and one user does not block another', async () => {
+  steamWith();
+  const first = await signInSteamUser();
+  assert.equal((await postNow('/api/sync', first)).status, 200);
+  const second = await signInSteamUser(OTHER_STEAM_ID);
+  assert.equal((await postNow('/api/sync', second)).status, 200);
+});
+
+test('a duplicate api name in the schema or the unlocks is stored once, and the last duplicate wins', async () => {
+  const schema = structuredClone(schemaBody);
+  schema.game.availableGameStats.achievements.push({ name: 'ACH.SECRET', displayName: 'Secret v2', hidden: 1 });
+  const player = structuredClone(playerAchievementsBody);
+  player.playerstats.achievements.push({ apiname: 'ACH.SURVIVE_CONTAINER_RIDE', achieved: 1, unlocktime: 1300000000 });
+  steamWith({ GetSchemaForGame: { body: schema }, GetPlayerAchievements: { body: player } });
+  const res = await syncLibraryAndGame(await signInSteamUser());
+  assert.equal(res.status, 200);
+  assert.equal(await count('achievements'), 2);
+  assert.equal((await pool.query(`SELECT name FROM achievements WHERE api_name = 'ACH.SECRET'`)).rows[0].name, 'Secret v2');
+  assert.equal(await count('user_achievements'), 1);
+});
+
+test('games are upserted in app id order, whatever order Steam sends them', async () => {
+  const shuffled = { response: { game_count: 3, games: [
+    { appid: 730, name: 'C', playtime_forever: 0, img_icon_url: '' }, { appid: 10, name: 'A', playtime_forever: 0, img_icon_url: '' },
+    { appid: 440, name: 'B', playtime_forever: 0, img_icon_url: '' }] } };
+  steamWith({ GetOwnedGames: { body: shuffled } });
+  await post('/api/sync', await signInSteamUser());
+  assert.deepEqual((await pool.query('SELECT steam_appid FROM games ORDER BY id')).rows.map((r) => r.steam_appid), [10, 440, 730]);
+});
+
+test('a missing persona name keeps the stored display name', async () => {
+  const cookie = await signInSteamUser();
+  steamWith();
+  await post('/api/sync', cookie);
+  steamWith({ GetPlayerSummaries: { body: { response: { players: [{ steamid: STEAM_ID, avatarfull: 'https://avatars.steamstatic.com/new.jpg' }] } } } });
+  assert.equal((await post('/api/sync', cookie)).status, 200);
+  const user = (await pool.query('SELECT display_name, avatar_url FROM users')).rows[0];
+  assert.deepEqual(user, { display_name: 'Tad', avatar_url: 'https://avatars.steamstatic.com/new.jpg' });
+});
+
+test('a non-array games list from Steam is a 502 and stores nothing', async () => {
+  steamWith({ GetOwnedGames: { body: { response: { game_count: 1, games: 'oops' } } } });
+  const res = await post('/api/sync', await signInSteamUser());
+  assert.equal(res.status, 502);
+  assert.equal(await count('games'), 0);
 });

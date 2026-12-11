@@ -159,15 +159,19 @@ test('achieved and hidden sent as strings are understood', async () => {
     [{ apiName: 'A', unlockedAt: new Date(1300000000 * 1000) }]);
 });
 
-test('an unexpected shape (achievements not an array) gives an empty list, not a crash', async () => {
+test('an unexpected shape (a list that is not an array) is a Steam error, not a crash', async () => {
   const schema = fakeSteam({ GetSchemaForGame: { body: { game: { availableGameStats: { achievements: { oops: 1 } } } } } });
-  assert.deepEqual(await getGameSchema(620, schema), []);
+  await rejectsWith(getGameSchema(620, schema), 'unavailable');
   const player = fakeSteam({ GetPlayerAchievements: { body: { playerstats: { achievements: 'none' } } } });
-  assert.deepEqual(await getPlayerAchievements(STEAM_ID, 620, player), []);
+  await rejectsWith(getPlayerAchievements(STEAM_ID, 620, player), 'unavailable');
   const percents = fakeSteam({ GetGlobalAchievementPercentagesForApp: { body: { achievementpercentages: { achievements: 5 } } } });
-  assert.equal((await getGlobalPercentages(620, percents)).size, 0);
+  await rejectsWith(getGlobalPercentages(620, percents), 'unavailable'); // the sync treats rarity as optional and catches this
   const players = fakeSteam({ GetPlayerSummaries: { body: { response: { players: 'x' } } } });
-  assert.equal(await getPlayerSummary(STEAM_ID, players), null);
+  await rejectsWith(getPlayerSummary(STEAM_ID, players), 'unavailable');
+  const owned = fakeSteam({ GetOwnedGames: { body: { response: { game_count: 1, games: 'oops' } } } });
+  await rejectsWith(getOwnedGames(STEAM_ID, owned), 'unavailable');
+  // An absent list is just empty.
+  assert.deepEqual(await getGameSchema(620, fakeSteam({ GetSchemaForGame: { body: noAchievementsSchemaBody } })), []);
 });
 
 test('a timeout while reading the body is unavailable', async () => {
@@ -185,4 +189,19 @@ test('with no STEAM_API_KEY every call rejects as not_configured without calling
   await rejectsWith(getGlobalPercentages(620, fake), 'not_configured');
   await rejectsWith(getPlayerAchievements(STEAM_ID, 620, fake), 'not_configured');
   assert.equal(fake.calls.length, 0);
+});
+
+test('owned games that are null or lack a usable app id are skipped', async () => {
+  const body = { response: { game_count: 4, games: [null, { name: 'No id' }, { appid: 'x', name: 'Text id' }, { appid: 620, name: 'Portal 2' }] } };
+  const games = await getOwnedGames(STEAM_ID, fakeSteam({ GetOwnedGames: { body } }));
+  assert.deepEqual(games.map((g) => g.appId), [620]);
+});
+
+test('schema and unlock entries that are null or lack an api name are skipped', async () => {
+  const schemaWith = { game: { availableGameStats: { achievements: [null, { displayName: 'Nameless' }, { name: 'OK', displayName: 'Ok' }] } } };
+  const schema = await getGameSchema(620, fakeSteam({ GetSchemaForGame: { body: schemaWith } }));
+  assert.deepEqual(schema.map((a) => a.apiName), ['OK']);
+  const playerWith = { playerstats: { achievements: [null, { achieved: 1 }, { apiname: 'OK', achieved: 1, unlocktime: 5 }] } };
+  const unlocks = await getPlayerAchievements(STEAM_ID, 620, fakeSteam({ GetPlayerAchievements: { body: playerWith } }));
+  assert.deepEqual(unlocks.map((a) => a.apiName), ['OK']);
 });

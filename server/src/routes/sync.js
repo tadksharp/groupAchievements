@@ -1,5 +1,6 @@
 // Sync routes: copy the signed-in user's Steam library, or one game's achievements, into Postgres.
 import { Router } from 'express';
+import { query } from '../db.js';
 import { requireUser } from '../middleware/auth.js';
 import { SteamApiError } from '../steamApi.js';
 import { syncLibrary, syncGame } from '../sync.js';
@@ -28,7 +29,24 @@ function rejectDemo(req, res, next) {
   next();
 }
 
+export const LIBRARY_COOLDOWN_SECONDS = 60;
+export const GAME_COOLDOWN_SECONDS = 30;
+
+// Answers 429 with Retry-After when `wait` (seconds left, or null/<= 0 for none) says it is too soon. Returns true if it answered.
+function tooSoon(res, wait) {
+  if (!(wait > 0)) return false;
+  res.set('Retry-After', String(wait));
+  res.status(429).json({ error: `Synced a moment ago. Try again in ${wait} seconds.` });
+  return true;
+}
+
+// The database's clock decides, not Node's. A NULL timestamp (never synced) gives a NULL wait, so it is never blocked.
+// Only a sync that succeeded writes the timestamp, so a failed attempt can be retried at once.
 router.post('/sync', requireUser, rejectDemo, async (req, res) => {
+  const { rows } = await query(
+    'SELECT ceil(extract(epoch FROM library_synced_at + make_interval(secs => $2) - now()))::int AS wait FROM users WHERE id = $1',
+    [req.user.id, LIBRARY_COOLDOWN_SECONDS]);
+  if (tooSoon(res, rows[0]?.wait)) return;
   try {
     res.json(await syncLibrary(req.user, req.app.get('steamFetch') ?? fetch));
   } catch (err) {
@@ -39,6 +57,13 @@ router.post('/sync', requireUser, rejectDemo, async (req, res) => {
 router.post('/sync/:appId', requireUser, rejectDemo, async (req, res) => {
   const appId = parseId(req.params.appId);
   if (appId === null) return res.status(400).json({ error: 'Invalid app id' });
+  // Per game: syncing a different game right after is fine. No row (game not owned) gives no wait; syncGame answers 404.
+  const { rows } = await query(
+    `SELECT ceil(extract(epoch FROM ug.last_synced_at + make_interval(secs => $3) - now()))::int AS wait
+       FROM user_games ug JOIN games g ON g.id = ug.game_id
+      WHERE ug.user_id = $1 AND g.steam_appid = $2 AND g.kind = 'steam'`,
+    [req.user.id, appId, GAME_COOLDOWN_SECONDS]);
+  if (tooSoon(res, rows[0]?.wait)) return;
   try {
     const result = await syncGame(req.user, appId, req.app.get('steamFetch') ?? fetch);
     if (!result) return res.status(404).json({ error: 'That game is not in your library. Sync your library first.' });

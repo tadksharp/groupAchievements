@@ -68,7 +68,7 @@ router.get('/me', (req, res) => {
 
 router.post('/auth/logout', async (req, res) => {
   if (req.sessionToken) await deleteSession(req.sessionToken);
-  res.setHeader('Set-Cookie', clearedSessionCookie());
+  res.append('Set-Cookie', clearedSessionCookie()); // append, like startSession
   res.json({ ok: true });
 });
 

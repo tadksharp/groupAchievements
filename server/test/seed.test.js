@@ -102,6 +102,13 @@ test('the demo mod has 4 achievements and 2 keys, one revoked; the other mod has
   assert.equal(rows[0].n, 0);
 });
 
+test('the seed stamps the demo user library_synced_at with the current time (the reset cooldown starts there)', async () => {
+  await runSeed(pool);
+  const { rows } = await pool.query(
+    `SELECT extract(epoch FROM now() - library_synced_at) AS age FROM users WHERE is_demo`);
+  assert.ok(Number(rows[0].age) >= 0 && Number(rows[0].age) < 30);
+});
+
 test('running the seed twice gives the same counts and no duplicates', async () => {
   await runSeed(pool);
   const first = await rowCounts();
@@ -153,8 +160,8 @@ test('one unlock through the mod API completes challenge E', async () => {
     body: JSON.stringify({ achievement: 'lava_walker' }),
   });
   assert.equal(res.status, 200);
-  const after = (await get('/challenges?joined=1')).challenges.find((c) => c.id === e.id);
-  assert.ok(after.completedAt);
+  const finished = (await get('/challenges?joined=1')).challenges.find((c) => c.id === e.id);
+  assert.ok(finished.completedAt);
 });
 
 test('a real user complete in a challenge of only sample achievements is no longer complete after a re-seed', async () => {
@@ -187,6 +194,7 @@ test('a seed waits while another seed holds the seed lock', async () => {
     await holder.query('COMMIT'); // releases the lock
     assert.equal((await pending).games, 4);
   } finally {
+    await holder.query('ROLLBACK').catch(() => {}); // a no-op after COMMIT; ends the transaction (and its lock) if an assert failed first
     holder.release();
   }
 });

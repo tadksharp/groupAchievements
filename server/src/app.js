@@ -9,6 +9,7 @@ import challengesRouter from './routes/challenges.js';
 import modsRouter from './routes/mods.js';
 import modKeysRouter from './routes/modKeys.js';
 import linkTokensRouter from './routes/linkTokens.js';
+import demoRouter from './routes/demo.js';
 import v1Router from './routes/v1.js';
 
 const app = express();
@@ -16,7 +17,9 @@ app.disable('x-powered-by'); // do not advertise the framework
 
 // The default 100 kB limit is too small for 100 items with 500-character non-ASCII notes (a 413).
 app.use(express.json({ limit: '1mb' }));
-app.use(loadUser); // sets req.user (or null) on every request
+// The public mod API comes before loadUser: it never uses the session, so a game's request does no session lookup.
+app.use('/api', v1Router); // authenticated by key + token headers, not by the session
+app.use(loadUser); // sets req.user (or null) on every other request
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true });
@@ -28,10 +31,10 @@ app.use('/api', syncRouter);
 app.use('/api', gamesRouter);
 app.use('/api', browseRouter); // before challengesRouter: /challenges/filters must not match /challenges/:id
 app.use('/api', challengesRouter);
+app.use('/api', demoRouter);
 app.use('/api', modsRouter);
 app.use('/api', modKeysRouter);
 app.use('/api', linkTokensRouter);
-app.use('/api', v1Router); // public mod API: authenticated by key + token headers, not by the session
 
 // Anything else under /api is unknown: answer with JSON, not Express's HTML page.
 app.use('/api', (req, res) => {
@@ -40,6 +43,8 @@ app.use('/api', (req, res) => {
 
 // Express recognizes error handlers by their four arguments, so `next` must stay.
 app.use((err, req, res, next) => {
+  // Errors on the public mod API (bad JSON, too large) must not be cached either; the v1 router never got to set this.
+  if (/^\/api\/v1(\/|\?|$)/.test(req.originalUrl)) res.set('Cache-Control', 'no-store');
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Request body is not valid JSON' });
   }

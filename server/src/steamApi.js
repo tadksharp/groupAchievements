@@ -44,13 +44,21 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 function requireAnswer(res) {
   if (res.status !== 200 || !isObject(res.body)) throw new SteamApiError('unavailable', 'Steam sent an unexpected answer');
 }
-const list = (x) => (Array.isArray(x) ? x : []); // an unexpected shape gives [] instead of a TypeError
+// A missing list is empty; a list that is present but not an array is Steam misbehaving, the same error as a bad body.
+function list(x) {
+  if (x === undefined || x === null) return [];
+  if (!Array.isArray(x)) throw new SteamApiError('unavailable', 'Steam sent an unexpected answer');
+  return x;
+}
+// Entries Steam sends as null, or without the field we key on, are dropped instead of crashing the sync.
+const hasText = (entry, field) => isObject(entry) && typeof entry[field] === 'string' && entry[field] !== '';
+const hasAppId = (entry) => isObject(entry) && Number.isInteger(entry.appid) && entry.appid > 0 && entry.appid <= 2147483647; // fits our int column
 
 export async function getPlayerSummary(steamId, fetchImpl) {
   const res = await steamGet('/ISteamUser/GetPlayerSummaries/v2/', { steamids: steamId }, fetchImpl);
   rejectBadKey(res);
   requireAnswer(res);
-  const player = list(res.body.response?.players)[0];
+  const player = list(res.body.response?.players).find(isObject);
   if (!player) return null;
   return { displayName: player.personaname, avatarUrl: player.avatarfull ?? null };
 }
@@ -62,8 +70,8 @@ export async function getOwnedGames(steamId, fetchImpl) {
   requireAnswer(res);
   const response = res.body.response;
   if (response?.game_count === 0) return []; // a public account that owns nothing
-  if (!Array.isArray(response?.games)) return null; // a private games list gives an empty response object
-  return response.games.map((g) => ({
+  if (response?.games === undefined) return null; // a private games list gives an empty response object
+  return list(response.games).filter(hasAppId).map((g) => ({
     appId: g.appid,
     name: g.name,
     iconUrl: g.img_icon_url
@@ -78,7 +86,7 @@ export async function getGameSchema(appId, fetchImpl) {
   rejectBadKey(res);
   if (res.status === 400) return []; // Steam answers 400 for some apps that have no stats
   requireAnswer(res);
-  return list(res.body.game?.availableGameStats?.achievements).map((a) => ({
+  return list(res.body.game?.availableGameStats?.achievements).filter((a) => hasText(a, 'name')).map((a) => ({
     apiName: a.name,
     name: a.displayName ?? a.name,
     description: a.description ?? '', // Steam omits the description of hidden achievements
@@ -92,7 +100,7 @@ export async function getGlobalPercentages(appId, fetchImpl) {
   const res = await steamGet('/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/', { gameid: String(appId) }, fetchImpl);
   const percentages = new Map();
   if (res.status !== 200 || !isObject(res.body)) return percentages;
-  for (const a of list(res.body.achievementpercentages?.achievements)) {
+  for (const a of list(res.body.achievementpercentages?.achievements).filter((a) => hasText(a, 'name'))) {
     const percent = Number(a.percent); // arrives as a string on some games and a number on others
     if (Number.isFinite(percent)) percentages.set(a.name, Math.min(100, Math.max(0, percent)));
   }
@@ -108,7 +116,7 @@ export async function getPlayerAchievements(steamId, appId, fetchImpl) {
   if (res.status === 400) return []; // the game has no stats
   requireAnswer(res);
   return list(res.body.playerstats?.achievements)
-    .filter((a) => Number(a.achieved) === 1)
+    .filter((a) => hasText(a, 'apiname') && Number(a.achieved) === 1)
     .map((a) => {
       const seconds = Number(a.unlocktime);
       return {

@@ -12,7 +12,7 @@ import { parseChallengeFields, parseItems } from '../challengeInput.js';
 
 const router = Router();
 
-// The one visibility rule, used by every route with a challenge id (and by the items route).
+// The one visibility rule, used by every route in this file that reads or changes a challenge (leaving a challenge only touches the caller's own row).
 // Returns { row } (the challenge, with creator_id) when the viewer may proceed, else { status, error }.
 //   - missing, or private and neither the viewer's nor joined by them -> 404 (a private challenge must look like it does not exist)
 //   - public but not the viewer's, and forWrite -> 403

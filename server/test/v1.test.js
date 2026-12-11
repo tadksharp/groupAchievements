@@ -120,6 +120,7 @@ test('an unlock waits while another transaction holds the player', async () => {
     await holder.query('COMMIT');
     assert.equal((await pending).status, 200);
   } finally {
+    await holder.query('ROLLBACK').catch(() => {}); // a no-op after COMMIT; ends the transaction (and its lock) if an assert failed first
     holder.release();
   }
 });
@@ -313,4 +314,26 @@ test('no response contains the key, the token or a hash', async () => {
     assert.equal(text.includes(w.token), false);
     assert.equal(/hash|modkey_|link_/.test(text), false);
   }
+});
+
+test('wrong methods on the two paths are 405 with Allow, before any credentials are checked', async () => {
+  const cases = [['GET', '/unlock', 'POST'], ['PUT', '/unlock', 'POST'], ['DELETE', '/unlock', 'POST'],
+    ['POST', '/status', 'GET'], ['PUT', '/status', 'GET'], ['DELETE', '/status', 'GET']];
+  for (const [method, path, allow] of cases) {
+    const res = await call(method, path, {});
+    assert.equal(res.status, 405, `${method} ${path}`);
+    assert.equal(res.headers.get('allow'), allow);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await res.json(), { error: 'Method not allowed' });
+  }
+});
+
+test('a body that is not JSON or is too large is an error that is not cached either', async () => {
+  const bad = await fetch(`${server.url}/api/v1/unlock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{oops' });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.headers.get('cache-control'), 'no-store');
+  const big = await fetch(`${server.url}/api/v1/unlock`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ achievement: 'x'.repeat(1100000) }) });
+  assert.equal(big.status, 413);
+  assert.equal(big.headers.get('cache-control'), 'no-store');
 });

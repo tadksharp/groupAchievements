@@ -39,3 +39,12 @@ test('the user, password and full URL never appear in any returned text', () => 
   }
   assert.equal(JSON.stringify(checkSeedTarget('postgres://user:pw@bad host/db', '1')).includes('pw'), false);
 });
+
+test('a URL with a host or hostaddr parameter is refused, because it can point somewhere else', () => {
+  for (const param of ['host=ep-cool-123.neon.tech', 'hostaddr=203.0.113.5']) {
+    const r = checkSeedTarget(`postgres://postgres:pw@localhost:5433/groupachievements?${param}`, '1');
+    assert.equal(r.allowed, false, param);
+    assert.equal(r.message, 'DATABASE_URL has a host or hostaddr parameter, which could point at another server.');
+    assert.equal(JSON.stringify(r).includes('203.0.113.5'), false);
+  }
+});

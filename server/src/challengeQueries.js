@@ -1,4 +1,5 @@
-// The SQL statements for /api/challenges (the small one-line ones live in the route file), plus the row-to-JSON mapping (toChallenge), kept out of the route file.
+// The SQL statements for /api/challenges (the small one-line ones live in the route file), plus toChallenge,
+// which loads a challenge's items and maps the rows to the JSON the client gets (it runs ITEMS_SQL itself).
 import { query } from './db.js';
 
 export const MINE_SQL = `

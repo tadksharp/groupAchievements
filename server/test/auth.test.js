@@ -5,7 +5,7 @@ import express from 'express';
 import app from '../src/app.js';
 import { pool } from '../src/db.js';
 import { loadUser, requireUser } from '../src/middleware/auth.js';
-import { startTestServer, resetDatabase, cookieFrom } from './helpers.js';
+import { startTestServer, resetDatabase, cookieFrom, createSteamUserSession } from './helpers.js';
 
 let server;
 before(async () => {
@@ -99,12 +99,29 @@ test('signing in again deletes the previous session', async () => {
   assert.equal((await (await me(cookieFrom(second))).json()).user.isDemo, true);
 });
 
-test('signing in removes expired sessions', async () => {
-  await demoLogin();
-  await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second'");
+test("signing in removes that user's expired sessions and keeps live ones", async () => {
+  await demoLogin(); // two sessions for the demo user (no cookie sent, so the first is not replaced)
+  const live = cookieFrom(await demoLogin());
+  const { rows: [{ id }] } = await pool.query('SELECT id_hash AS id FROM sessions ORDER BY created_at LIMIT 1');
+  await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id_hash = $1", [id]);
   await demoLogin();
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM sessions WHERE expires_at <= now()');
   assert.equal(rows[0].n, 0);
+  assert.equal((await (await me(live)).json()).user.isDemo, true); // the live one survived
+});
+
+test("signing in leaves another user's sessions alone", async () => {
+  const { userId } = await createSteamUserSession('76561198000000009');
+  await pool.query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE user_id = $1", [userId]);
+  await demoLogin();
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1', [userId])).rows[0].n, 1);
+});
+
+test('login and logout set the session cookie the same way', async () => {
+  const login = await demoLogin();
+  const logout = await fetch(`${server.url}/api/auth/logout`, { method: 'POST' });
+  const attrs = (res) => res.headers.get('set-cookie').split('; ').slice(1).filter((a) => !a.startsWith('Max-Age')).join('; ');
+  assert.equal(attrs(logout), attrs(login));
 });
 
 test('requireUser answers 401 JSON when signed out', async () => {

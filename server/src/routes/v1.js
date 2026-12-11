@@ -168,4 +168,12 @@ router.get('/v1/status', async (req, res) => {
   });
 });
 
+// Any other method on these two paths: 405 with the one method that works (instead of falling through to a 404).
+const methodNotAllowed = (allow) => (req, res) => {
+  res.set('Allow', allow);
+  res.status(405).json({ error: 'Method not allowed' });
+};
+router.all('/v1/unlock', methodNotAllowed('POST'));
+router.all('/v1/status', methodNotAllowed('GET'));
+
 export default router;

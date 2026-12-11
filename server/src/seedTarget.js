@@ -13,6 +13,10 @@ export function checkSeedTarget(databaseUrl, allowRemote) {
   } catch {
     return { allowed: false, message: 'DATABASE_URL is missing or not a valid URL.' }; // never echo the value
   }
+  // pg lets these query parameters override the host in the URL, so the check above would be checking the wrong server.
+  if (url.searchParams.has('host') || url.searchParams.has('hostaddr')) {
+    return { allowed: false, message: 'DATABASE_URL has a host or hostaddr parameter, which could point at another server.' };
+  }
   if (!url.hostname) return { allowed: false, message: 'DATABASE_URL has no host.' };
   const target = `database "${database}" on ${url.hostname}`;
   // Only an exact 1 confirms: a typo must not unlock a remote reset.

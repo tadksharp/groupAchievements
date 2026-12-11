@@ -16,8 +16,9 @@ function hashToken(token) {
 // Returns the plaintext token; it goes into the cookie and is never stored.
 export async function createSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  // Cheap housekeeping on login instead of a cron job, which serverless does not have.
-  await query('DELETE FROM sessions WHERE expires_at <= now()');
+  // Cheap housekeeping on login instead of a cron job, which serverless does not have: only this user's
+  // dead sessions (the sessions_user_id index finds them), so one login never scans or locks other users' rows.
+  await query('DELETE FROM sessions WHERE user_id = $1 AND expires_at <= now()', [userId]);
   await query(
     `INSERT INTO sessions (id_hash, user_id, expires_at)
      VALUES ($1, $2, now() + make_interval(secs => $3))`,
