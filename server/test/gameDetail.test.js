@@ -164,14 +164,14 @@ test('modAchievements is [] when the game has no mods', async () => {
   assert.deepEqual((await (await get(620, me.cookie)).json()).modAchievements, []);
 });
 
-test('modAchievements lists every mod of this game ordered by mod name then id, and skips other games', async () => {
+test('modAchievements lists every mod of this game ordered by mod name (ignoring case) then id, and skips other games', async () => {
   const me = await createSteamUserSession('76561198000000001');
   const author = await createSteamUserSession('76561198000000002');
   const game = await insertGame(620, 'Portal 2');
   const other = await insertGame(730, 'CS');
   await own(me.userId, game);
-  const zed = await insertMod(author.userId, game, 'zed mod');
-  const alpha = await insertMod(author.userId, game, 'Alpha mod');
+  const zed = await insertMod(author.userId, game, 'Zed mod');
+  const alpha = await insertMod(author.userId, game, 'alpha mod');
   const elsewhere = await insertMod(author.userId, other, 'Other game mod');
   const z1 = await insertModAchievement(zed.gameId, 'Z1', { name: 'Zed one' });
   const a1 = await insertModAchievement(alpha.gameId, 'A1', { name: 'Alpha one', description: 'Do A' });
@@ -183,11 +183,11 @@ test('modAchievements lists every mod of this game ordered by mod name then id, 
   assert.deepEqual(body.modAchievements.map((a) => a.id), [a1, a2, z1]);
   assert.deepEqual(body.modAchievements[0], {
     id: a1, apiName: 'A1', name: 'Alpha one', description: 'Do A', iconUrl: null, hidden: false, globalPct: null,
-    unlocked: false, unlockedAt: null, modId: alpha.modId, modName: 'Alpha mod',
+    unlocked: false, unlockedAt: null, modId: alpha.modId, modName: 'alpha mod',
   });
   assert.equal(body.modAchievements[1].unlocked, true);
   assert.equal(body.modAchievements[1].unlockedAt, '2026-12-10T18:00:00.000Z');
-  assert.equal(body.modAchievements[2].modName, 'zed mod');
+  assert.equal(body.modAchievements[2].modName, 'Zed mod');
 });
 
 test('mod achievements do not change the Steam counts or the achievements list', async () => {

@@ -83,6 +83,35 @@ test('GET lists only my active tokens, newest first', async () => {
   assert.equal(JSON.stringify(list).includes('hash'), false);
 });
 
+test('GET lists my tokens for two mods, newest first', async () => {
+  const author = await createSteamUserSession('76561198000000001', 'Ada');
+  const player = await createSteamUserSession('76561198000000002', 'Bob');
+  const first = await modBy(author);
+  const second = (await (await call('POST', '/mods', author.cookie, { name: 'Second', parentAppId: 570 })).json()).mod.id;
+  await link(player, first);
+  await link(player, second);
+  const list = await (await call('GET', '/link-tokens', player.cookie)).json();
+  assert.deepEqual(list.linkTokens.map((t) => t.modId), [second, first]);
+});
+
+test('mod detail linkToken is null after revoke and has the new id after regenerate', async () => {
+  const author = await createSteamUserSession('76561198000000001', 'Ada');
+  const modId = await modBy(author);
+  const detail = async () => (await (await call('GET', `/mods/${modId}`, author.cookie)).json()).mod.linkToken;
+  const first = await link(author, modId);
+  await call('DELETE', `/link-tokens/${first.linkToken.id}`, author.cookie);
+  assert.equal(await detail(), null);
+  const second = await link(author, modId);
+  assert.equal((await detail()).id, second.linkToken.id);
+});
+
+test('the mod list never contains a hash', async () => {
+  const author = await createSteamUserSession('76561198000000001', 'Ada');
+  const modId = await modBy(author);
+  await link(author, modId);
+  assert.equal((await (await call('GET', '/mods', author.cookie)).text()).includes('hash'), false);
+});
+
 test('mod detail linkToken and list linked depend on the viewer', async () => {
   const author = await createSteamUserSession('76561198000000001', 'Ada');
   const player = await createSteamUserSession('76561198000000002', 'Bob');
@@ -122,9 +151,10 @@ test("another player's token id is 404 and stays active", async () => {
   assert.equal((await bad.json()).error, 'Invalid link token id');
 });
 
-test('a bad modId is 400, an unknown mod is 404', async () => {
+test('a bad modId is 400, an unknown mod is 404 and revokes nothing', async () => {
   const author = await createSteamUserSession('76561198000000001', 'Ada');
-  await modBy(author);
+  const modId = await modBy(author);
+  await link(author, modId);
   for (const body of [{}, { modId: '1' }, { modId: 0 }, { modId: 2147483648 }, { modId: 1.5 }, []]) {
     const res = await call('POST', '/link-tokens', author.cookie, body);
     assert.equal(res.status, 400, JSON.stringify(body));
@@ -133,7 +163,7 @@ test('a bad modId is 400, an unknown mod is 404', async () => {
   const res = await call('POST', '/link-tokens', author.cookie, { modId: 999 });
   assert.equal(res.status, 404);
   assert.equal((await res.json()).error, 'Mod not found');
-  assert.equal(await activeCount(), 0);
+  assert.equal(await activeCount(), 1);
 });
 
 test('deleting the mod removes its tokens', async () => {
@@ -142,4 +172,21 @@ test('deleting the mod removes its tokens', async () => {
   await link(author, modId);
   assert.equal((await call('DELETE', `/mods/${modId}`, author.cookie)).status, 200);
   assert.equal((await pool.query('SELECT 1 FROM link_tokens')).rowCount, 0);
+});
+
+test('two link-token requests at the same moment leave one active token', async () => {
+  const author = await createSteamUserSession('76561198000000001', 'Ada');
+  const player = await createSteamUserSession('76561198000000002', 'Bob');
+  const modId = await modBy(author);
+  for (let round = 0; round < 5; round++) {
+    await pool.query('DELETE FROM link_tokens');
+    const [a, b] = await Promise.all([
+      call('POST', '/link-tokens', player.cookie, { modId }),
+      call('POST', '/link-tokens', player.cookie, { modId }),
+    ]);
+    assert.equal(a.status, 201);
+    assert.equal(b.status, 201);
+    assert.equal(await activeCount(), 1, `round ${round}`);
+    assert.equal((await pool.query('SELECT 1 FROM link_tokens')).rowCount, 2);
+  }
 });

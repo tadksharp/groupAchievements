@@ -1,38 +1,18 @@
 // One row of the author's achievement list: read-only with Edit/Delete, an edit form, or a delete question.
-// Owns its own busy/error state, so an error (such as the 409 "used in a challenge") shows inside the row.
+// The editor owns the requests, `busy` and the error (shown inside the row, such as the 409 "used in a challenge");
+// this component only keeps the edit form's draft.
 import { useState } from 'react';
-import { api } from '../api.js';
-import { useAuth } from '../auth/AuthContext.jsx';
 
-export default function ModAchievementRow({ mod, achievement: a, editing, deleting, onEdit, onAskDelete, onCancel, onChanged }) {
-  const { refresh } = useAuth();
+export default function ModAchievementRow({
+  achievement: a, editing, deleting, busy, error, onEdit, onAskDelete, onCancel, onSave, onDelete,
+}) {
   const [draft, setDraft] = useState(null); // the edit form's values; null when not editing
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const url = `/mods/${mod.id}/achievements/${a.id}`;
-
-  // Runs one request; `work` returns what to do after it succeeded.
-  async function run(work) {
-    setBusy(true);
-    setError(null);
-    try {
-      await work();
-      onChanged();
-    } catch (err) {
-      if (err.status === 401) refresh();
-      else setError(err.message);
-    }
-    setBusy(false);
-  }
 
   const save = (e) => {
     e.preventDefault();
-    return run(() => api(url, { method: 'PATCH', body: { name: draft.name.trim(), description: draft.description, hidden: draft.hidden } }));
+    onSave({ name: draft.name.trim(), description: draft.description, hidden: draft.hidden });
   };
-  const remove = () => run(() => api(url, { method: 'DELETE' }));
-
-  // The draft is rebuilt from the latest data on every Edit; an old error goes away once the row is back to normal.
-  if (!editing && !deleting && error !== null) setError(null);
+  // The draft is rebuilt from the latest data on every Edit.
   const startEdit = () => { setDraft({ name: a.name, description: a.description, hidden: a.hidden }); onEdit(); };
 
   let body;
@@ -72,13 +52,13 @@ export default function ModAchievementRow({ mod, achievement: a, editing, deleti
         {deleting ? (
           <div className="item-buttons">
             <span>Delete this achievement and its unlocks?</span>
-            <button type="button" className="danger" disabled={busy} onClick={remove}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+            <button type="button" className="danger" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
             <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>
           </div>
         ) : (
           <div className="item-buttons">
-            <button type="button" className="secondary" onClick={startEdit}>Edit</button>
-            <button type="button" className="secondary" onClick={onAskDelete}>Delete</button>
+            <button type="button" className="secondary" disabled={busy} aria-label={`Edit ${a.name}`} onClick={startEdit}>Edit</button>
+            <button type="button" className="secondary" disabled={busy} aria-label={`Delete ${a.name}`} onClick={onAskDelete}>Delete</button>
           </div>
         )}
       </>

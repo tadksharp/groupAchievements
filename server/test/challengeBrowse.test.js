@@ -248,3 +248,30 @@ test('the browse route is not swallowed by /:id', async () => {
   assert.equal((await get('/challenges', me.cookie)).status, 200);
   assert.equal((await get('/challenges/filters', me.cookie)).status, 200);
 });
+
+// A mod of Alpha (app 10) with one achievement: the mod has its own games row whose parent is the Steam game.
+async function insertModAchievement(parentGameId) {
+  const { rows: [modGame] } = await pool.query(
+    `INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, 'Alpha mod') RETURNING id`, [parentGameId]);
+  const { rows: [ach] } = await pool.query(
+    `INSERT INTO achievements (game_id, source, api_name, name) VALUES ($1, 'mod', 'm0', 'M') RETURNING id`, [modGame.id]);
+  return ach.id;
+}
+
+test('a challenge made only of a mod achievement is found under the parent game', async () => {
+  const { me, other, game } = await setUp();
+  const challenge = await insertChallenge(other.userId, [await insertModAchievement(game)]);
+  assert.deepEqual((await browse('?appId=10', me.cookie)).map((c) => c.id), [challenge]);
+});
+
+test('the parent game is in the filters for a mod-only challenge, counted once even with a Steam achievement too', async () => {
+  const { me, other, game, a } = await setUp();
+  const mod = await insertModAchievement(game);
+  await insertChallenge(other.userId, [mod]);
+  let body = await (await get('/challenges/filters', me.cookie)).json();
+  assert.deepEqual(body.games, [{ appId: 10, name: 'Alpha', count: 1 }]);
+  await pool.query('DELETE FROM challenges');
+  await insertChallenge(other.userId, [a[0], mod]);
+  body = await (await get('/challenges/filters', me.cookie)).json();
+  assert.deepEqual(body.games, [{ appId: 10, name: 'Alpha', count: 1 }]);
+});

@@ -8,10 +8,10 @@ export function visibleLoad(state, key) {
   return state.key === key ? { data: state.data, error: state.error, status: state.status } : LOADING;
 }
 
-// What useApiLoad stores when a request fails. If data for this very key is already on screen, the failed request can only
-// be a quiet reload (a normal load or reload() changes the key first), so keep that data: it may hold a secret shown once.
-export function stateAfterError(state, key, err) {
-  if (state.key === key && state.data !== null) return state;
+// What useApiLoad stores when a request fails. `quiet` is true only for a reloadQuietly() request: if data for this very key
+// is already on screen, keep it (it may hold a secret shown once). Any other failed load shows the error.
+export function stateAfterError(state, key, quiet, err) {
+  if (quiet && state.key === key && state.data !== null) return state;
   return { key, data: null, error: err.message, status: err.status ?? null };
 }
 

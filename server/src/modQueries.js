@@ -50,6 +50,11 @@ SELECT g.id
   JOIN user_games ug ON ug.game_id = g.id AND ug.user_id = $1
  WHERE g.kind = 'steam' AND g.steam_appid = $2`;
 
+// A row lock on a mod: whoever holds it makes other creators for the same mod wait until commit.
+// The second form repeats the ownership rule; no row back means the mod is gone (or not the caller's).
+export const LOCK_MOD_SQL = 'SELECT 1 FROM mods WHERE id = $1 FOR UPDATE';
+export const LOCK_OWN_MOD_SQL = 'SELECT 1 FROM mods WHERE id = $1 AND author_id = $2 FOR UPDATE';
+
 export const COUNT_MODS_SQL = 'SELECT count(*)::int AS n FROM mods WHERE author_id = $1';
 export const INSERT_GAME_SQL = `INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, $2) RETURNING id`;
 export const INSERT_MOD_SQL = 'INSERT INTO mods (author_id, game_id, description) VALUES ($1, $2, $3) RETURNING id';
@@ -146,7 +151,7 @@ export async function loadAchievements(gameId, viewerId, isAuthor, achievementId
   return rows.map(toAchievement);
 }
 
-// MOD_SQL row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH. 
+// MOD_SQL row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH.
 export async function toMod(row, viewerId) {
   const isOwner = row.author_id === viewerId;
   const { rows: [token] } = await query(LINK_TOKEN_SQL, [viewerId, row.id]);

@@ -160,7 +160,7 @@ test('DELETE while a challenge uses it is 409 and the achievement stays', async 
   await pool.query('INSERT INTO challenge_items (challenge_id, achievement_id, position) VALUES ($1, $2, 0)', [rows[0].id, a.id]);
   const res = await call('DELETE', `/${me.mod.id}/achievements/${a.id}`, me.cookie);
   assert.equal(res.status, 409);
-  assert.equal((await res.json()).error, 'This achievement is used in 1 challenge(s) and cannot be deleted.');
+  assert.equal((await res.json()).error, 'This achievement is used in 1 challenge(s), which may belong to other players, so it cannot be deleted.');
   assert.equal(await count('achievements'), 1);
 });
 
@@ -185,4 +185,22 @@ test('unlocked and unlockedAt are the viewer\'s own', async () => {
   const theirs = await read(other);
   assert.equal(theirs.unlocked, true);
   assert.equal(new Date(theirs.unlockedAt).toISOString(), '2026-01-02T03:04:05.000Z');
+});
+
+test('PATCH with an empty description overwrites it', async () => {
+  const me = await setup();
+  const a = await addAchievement(me, { description: 'Old' });
+  const res = await call('PATCH', `/${me.mod.id}/achievements/${a.id}`, me.cookie, { description: '' });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).achievement.description, '');
+  assert.equal((await pool.query('SELECT description FROM achievements WHERE id = $1', [a.id])).rows[0].description, '');
+});
+
+test('a bad mod id is 400 on all three achievement routes, even with a bad achievement id', async () => {
+  const me = await setup();
+  for (const [method, path] of [['POST', '/abc/achievements'], ['PATCH', '/abc/achievements/abc'], ['DELETE', '/abc/achievements/abc']]) {
+    const res = await call(method, path, me.cookie, method === 'DELETE' ? undefined : {});
+    assert.equal(res.status, 400, `${method} ${path}`);
+    assert.equal((await res.json()).error, 'Invalid mod id');
+  }
 });

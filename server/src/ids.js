@@ -1,6 +1,6 @@
 // parseId: turn a URL segment into a safe integer id, or null if it is not one.
 
-const POSTGRES_INTEGER_MAX = 2147483647;
+export const POSTGRES_INTEGER_MAX = 2147483647;
 
 export function parseId(text) {
   // Digits only, no leading zero, at most 10 digits.

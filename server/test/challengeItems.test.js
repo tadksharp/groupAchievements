@@ -280,12 +280,30 @@ test('a challenge item that is a hidden mod achievement hides its description fr
   const ach = (await pool.query(
     `INSERT INTO achievements (game_id, source, api_name, name, description, hidden) VALUES ($1, 'mod', 'H', 'H', 'Secret text', true) RETURNING id`,
     [modGame])).rows[0].id;
-  const challengeId = await insertChallenge(author.userId, { isPublic: true });
+  // the challenge's creator is a third user, so a check on the creator instead of the mod's author would fail
+  const creator = await createSteamUserSession('76561198000000003');
+  const challengeId = await insertChallenge(creator.userId, { isPublic: true });
   await addItem(challengeId, ach, 0);
   const description = async (user) =>
     (await (await fetch(`${server.url}/api/challenges/${challengeId}`, { headers: { cookie: user.cookie } })).json()).challenge.items[0].description;
   assert.equal(await description(me), '');
+  assert.equal(await description(creator), '');
   assert.equal(await description(author), 'Secret text');
   await pool.query('INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, $2)', [me.userId, ach]);
   assert.equal(await description(me), 'Secret text');
+});
+
+test('a hidden Steam achievement in a challenge keeps its description for everyone', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const creator = await createSteamUserSession('76561198000000003');
+  const gameId = await insertGame(10);
+  const ach = (await pool.query(
+    `INSERT INTO achievements (game_id, source, api_name, name, description, hidden) VALUES ($1, 'steam', 'H', 'H', 'Steam text', true) RETURNING id`,
+    [gameId])).rows[0].id;
+  const challengeId = await insertChallenge(creator.userId, { isPublic: true });
+  await addItem(challengeId, ach, 0);
+  for (const user of [me, creator]) {
+    const res = await fetch(`${server.url}/api/challenges/${challengeId}`, { headers: { cookie: user.cookie } });
+    assert.equal((await res.json()).challenge.items[0].description, 'Steam text');
+  }
 });

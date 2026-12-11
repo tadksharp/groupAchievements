@@ -157,7 +157,9 @@ SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
            FROM challenge_items ci
            JOIN achievements a ON a.id = ci.achievement_id
            JOIN games g ON g.id = a.game_id
-          WHERE ci.challenge_id = c.id AND g.steam_appid = $3))
+           -- a mod's achievements hang off the mod's own game row, whose parent is the Steam game
+           JOIN games pg ON pg.id = COALESCE(g.parent_game_id, g.id)
+          WHERE ci.challenge_id = c.id AND pg.steam_appid = $3))
    AND ($4::int IS NULL OR c.difficulty = $4)
  ORDER BY c.updated_at DESC, c.id DESC
  LIMIT 100`;
@@ -174,14 +176,16 @@ SELECT t.tag, count(DISTINCT c.id)::int AS count
 
 // The game choices: Steam games whose achievements appear in a public challenge.
 export const FILTER_GAMES_SQL = `
-SELECT g.steam_appid AS app_id, g.name,
+SELECT pg.steam_appid AS app_id, pg.name,
        -- DISTINCT: a challenge with two achievements from one game counts once for that game
        count(DISTINCT c.id)::int AS count
-  FROM games g
-  JOIN achievements a ON a.game_id = g.id
-  JOIN challenge_items ci ON ci.achievement_id = a.id
+  FROM challenge_items ci
   JOIN challenges c ON c.id = ci.challenge_id
- -- joining through items means the challenge is never empty; mod games have no steam_appid and are skipped
- WHERE c.is_public AND g.steam_appid IS NOT NULL
- GROUP BY g.id, g.steam_appid, g.name
- ORDER BY g.name, g.steam_appid`;
+  JOIN achievements a ON a.id = ci.achievement_id
+  JOIN games g ON g.id = a.game_id
+  -- a mod's achievements hang off the mod's own game row, whose parent is the Steam game
+  JOIN games pg ON pg.id = COALESCE(g.parent_game_id, g.id)
+ -- joining through items means the challenge is never empty
+ WHERE c.is_public AND pg.steam_appid IS NOT NULL
+ GROUP BY pg.id, pg.steam_appid, pg.name
+ ORDER BY pg.name, pg.steam_appid`;

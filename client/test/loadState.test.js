@@ -36,18 +36,30 @@ test('isChallengeId accepts positive whole numbers only', () => {
 });
 
 test('stateAfterError keeps the data on screen when a quiet reload fails (same key)', () => {
-  assert.equal(stateAfterError(stored, '/a#0', new Error('Boom')), stored);
+  assert.equal(stateAfterError(stored, '/a#0', true, new Error('Boom')), stored);
+});
+
+test('stateAfterError shows the error when a quiet reload fails but nothing is on screen yet', () => {
+  const nothing = { key: '/a#0', data: null, error: null, status: null };
+  assert.deepEqual(stateAfterError(nothing, '/a#0', true, new Error('Boom')), { key: '/a#0', data: null, error: 'Boom', status: null });
+});
+
+test('stateAfterError shows the error when a normal load fails, even if the key already has data (path A, B, A)', () => {
+  const err = Object.assign(new Error('Boom'), { status: 500 });
+  assert.deepEqual(stateAfterError(stored, '/a#0', false, err), { key: '/a#0', data: null, error: 'Boom', status: 500 });
 });
 
 test('stateAfterError shows the error when the key is new (first load, reload() or another path)', () => {
   const err = Object.assign(new Error('Boom'), { status: 500 });
   const failed = { key: '/a#1', data: null, error: 'Boom', status: 500 };
-  assert.deepEqual(stateAfterError(stored, '/a#1', err), failed);
-  assert.deepEqual(stateAfterError({ key: null, data: null, error: null, status: null }, '/a#1', err), failed);
-  assert.deepEqual(stateAfterError(stored, '/b#0', err), { ...failed, key: '/b#0' });
+  assert.deepEqual(stateAfterError(stored, '/a#1', false, err), failed);
+  assert.deepEqual(stateAfterError({ key: null, data: null, error: null, status: null }, '/a#1', false, err), failed);
+  assert.deepEqual(stateAfterError(stored, '/b#0', false, err), { ...failed, key: '/b#0' });
+  // even a "quiet" flag cannot keep data that belongs to another key
+  assert.deepEqual(stateAfterError(stored, '/b#0', true, err), { ...failed, key: '/b#0' });
 });
 
 test('stateAfterError replaces an earlier error for the same key and defaults status to null', () => {
   const earlier = { key: '/a#0', data: null, error: 'Old', status: 500 };
-  assert.deepEqual(stateAfterError(earlier, '/a#0', new Error('New')), { key: '/a#0', data: null, error: 'New', status: null });
+  assert.deepEqual(stateAfterError(earlier, '/a#0', false, new Error('New')), { key: '/a#0', data: null, error: 'New', status: null });
 });

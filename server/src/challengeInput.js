@@ -1,7 +1,7 @@
 // Pure checks for challenge request bodies and the browse query string (no database, no Express). Return { fields } / { items } / { filters } or { error }.
 // The schema's CHECK constraints are the second line of defence; these give friendly messages first.
 
-import { parseId } from './ids.js';
+import { parseId, POSTGRES_INTEGER_MAX } from './ids.js';
 
 // Postgres length() counts code points, so count the same way ([...text] splits by code point, not UTF-16 unit).
 export const length = (text) => [...text].length;
@@ -9,7 +9,6 @@ export const length = (text) => [...text].length;
 export const isText = (value) => typeof value === 'string' && !value.includes('\0');
 
 export const TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,29}$/;
-const MAX_ID = 2147483647; // the largest value of a Postgres integer column
 
 // Each checker returns { value } or { error }.
 const checkName = (v) => {
@@ -75,7 +74,7 @@ export function parseItems(body) {
   const seen = new Set();
   for (const item of body.items) {
     const id = item?.achievementId;
-    if (!Number.isInteger(id) || id < 1 || id > MAX_ID) return { error: 'Each item needs a valid achievementId' };
+    if (!Number.isInteger(id) || id < 1 || id > POSTGRES_INTEGER_MAX) return { error: 'Each item needs a valid achievementId' };
     const note = item.note === undefined ? '' : item.note;
     if (!isText(note) || length(note.trim()) > 500) return { error: 'Notes must be 500 characters or fewer' };
     if (seen.has(id)) return { error: 'An achievement can only appear once in a challenge' };

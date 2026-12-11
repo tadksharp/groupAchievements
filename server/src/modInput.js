@@ -1,8 +1,8 @@
 // Pure checks for mod and mod-achievement request bodies (no database, no Express). Return { fields } or { error }.
 // The schema's CHECK constraints are the second line of defence; these give friendly messages first.
 import { isText, length } from './challengeInput.js';
+import { POSTGRES_INTEGER_MAX } from './ids.js';
 
-const MAX_ID = 2147483647; // the largest value of a Postgres integer column
 const API_NAME_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
 // Each checker returns { value } or { error }.
@@ -14,7 +14,7 @@ const textChecker = (min, max, message) => (v) => {
 const checkName = textChecker(1, 100, 'Name must be 1 to 100 characters');
 const checkDescription = textChecker(0, 1000, 'Description must be 1000 characters or fewer');
 const checkParentAppId = (v) =>
-  Number.isInteger(v) && v >= 1 && v <= MAX_ID ? { value: v } : { error: 'Pick a game from your library' };
+  Number.isInteger(v) && v >= 1 && v <= POSTGRES_INTEGER_MAX ? { value: v } : { error: 'Pick a game from your library' };
 // Not trimmed: a name with spaces is refused instead of silently changed, because mods send it back verbatim.
 const checkApiName = (v) =>
   typeof v === 'string' && API_NAME_PATTERN.test(v)

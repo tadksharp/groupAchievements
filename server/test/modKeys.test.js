@@ -140,3 +140,17 @@ test('bad ids and unknown mods', async () => {
   assert.equal((await bad.json()).error, 'Invalid key id');
   assert.equal((await call('DELETE', `/mods/${modId}/keys/999`, me.cookie)).status, 404);
 });
+
+test('two key requests at the same moment at four active keys leave five', async () => {
+  const { me, modId } = await authorWithMod();
+  for (let round = 0; round < 5; round++) {
+    await pool.query('DELETE FROM api_keys');
+    for (let i = 0; i < 4; i++) await addKey(me, modId);
+    const results = await Promise.all([
+      call('POST', `/mods/${modId}/keys`, me.cookie, {}),
+      call('POST', `/mods/${modId}/keys`, me.cookie, {}),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 409], `round ${round}`);
+    assert.equal((await pool.query('SELECT 1 FROM api_keys WHERE revoked_at IS NULL')).rowCount, 5);
+  }
+});

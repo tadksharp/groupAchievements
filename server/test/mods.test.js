@@ -78,15 +78,17 @@ test('create refuses a game that is not in my library, creating nothing', async 
   assert.equal(await count('games'), 1);
 });
 
-test('create refuses another mod game row as the parent', async () => {
+test('create refuses a mod game row as the parent', async () => {
   const me = await createSteamUserSession('76561198000000001');
   await ownGame(me.userId, 570);
   const first = await createMod(me.cookie, { name: 'First', parentAppId: 570 });
-  const { rows } = await pool.query('SELECT game_id FROM mods WHERE id = $1', [first.id]);
-  await pool.query('INSERT INTO user_games (user_id, game_id) VALUES ($1, $2)', [me.userId, rows[0].game_id]);
-  // a mod's games row has no steam_appid, so no app id can name it; the only way in is a Steam game
-  const res = await call('POST', '', me.cookie, { name: 'Second', parentAppId: 1 });
+  const { rows } = await pool.query('SELECT id, steam_appid FROM games WHERE id = (SELECT game_id FROM mods WHERE id = $1)', [first.id]);
+  await pool.query('INSERT INTO user_games (user_id, game_id) VALUES ($1, $2)', [me.userId, rows[0].id]);
+  // The schema CHECK (a mod's games row has no steam_appid) is the real guard; this shows the lookup cannot match it.
+  assert.equal(rows[0].steam_appid, null);
+  const res = await call('POST', '', me.cookie, { name: 'Second', parentAppId: rows[0].id });
   assert.equal(res.status, 400);
+  assert.equal(await count('mods'), 1);
 });
 
 test('create refuses a bad parentAppId and a missing name', async () => {
@@ -212,7 +214,7 @@ test('DELETE while a challenge uses a mod achievement is 409 and deletes nothing
   const res = await call('DELETE', `/${mod.id}`, me.cookie);
   assert.equal(res.status, 409);
   // two items of one challenge count as one challenge
-  assert.equal((await res.json()).error, "This mod's achievements are used in 1 challenge(s). Remove them from those challenges first.");
+  assert.equal((await res.json()).error, "This mod's achievements are used in 1 challenge(s), which may belong to other players, so it cannot be deleted. Revoke its keys to retire it.");
   assert.equal(await count('mods'), 1);
   assert.equal(await count('achievements'), 2);
 });

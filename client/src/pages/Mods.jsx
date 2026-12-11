@@ -4,6 +4,7 @@ import { useApiLoad } from '../lib/useApiLoad.js';
 
 function ModList({ mods }) {
   return (
+    // achievement-list is reused only for its list reset (no bullets or padding); challenge-card does the styling
     <ul className="achievement-list challenge-list">
       {mods.map((m) => (
         <li key={m.id} className="challenge-card">

@@ -12,7 +12,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
   const { user, refresh } = useAuth();
   const [games, setGames] = useState(null); // null = still loading
   const [appId, setAppId] = useState(''); // '' = no game chosen
-  const [game, setGame] = useState(null); // { game, achievements } for the chosen game, null while loading
+  const [game, setGame] = useState(null); // { game, achievements, modAchievements } for the chosen game, null while loading
   const [search, setSearch] = useState('');
   const [error, setError] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
@@ -78,6 +78,27 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
   const shown = game === null ? [] : game.achievements.filter(matches);
   const shownMods = game === null ? [] : game.modAchievements.filter(matches);
 
+  // modName is given for a mod achievement: its row is always "synced" and its item's game is the mod (as the server returns it).
+  const renderRow = (a, modName) => {
+    const added = selectedIds.includes(a.id);
+    const add = { achievementId: a.id, note: '', name: a.name, iconUrl: a.iconUrl, gameName: modName ?? game.game.name };
+    return (
+      <AchievementRow
+        key={a.id}
+        achievement={a}
+        synced={modName !== undefined || synced}
+        action={
+          <>
+            {modName !== undefined && <span className="badge">Mod: {modName}</span>}
+            <button type="button" disabled={added || full} onClick={() => onAdd(add)}>
+              {added ? 'Added' : 'Add'}
+            </button>
+          </>
+        }
+      />
+    );
+  };
+
   return (
     <div>
       <div className="controls">
@@ -102,26 +123,9 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
       {game !== null && shown.length === 0 && shownMods.length === 0 && <p className="muted">No achievements match.</p>}
       {shown.length + shownMods.length > 0 && (
         <ul className="achievement-list picker-results">
-          {/* Steam rows first, then mod rows; a mod row is always "synced" and its item's game is the mod (as the server returns it) */}
-          {[...shown.map((a) => ({ a, mod: false })), ...shownMods.map((a) => ({ a, mod: true }))].map(({ a, mod }) => {
-            const added = selectedIds.includes(a.id);
-            const add = { achievementId: a.id, note: '', name: a.name, iconUrl: a.iconUrl, gameName: mod ? a.modName : game.game.name };
-            return (
-              <AchievementRow
-                key={a.id}
-                achievement={a}
-                synced={mod || synced}
-                action={
-                  <>
-                    {mod && <span className="badge">Mod: {a.modName}</span>}
-                    <button type="button" disabled={added || full} onClick={() => onAdd(add)}>
-                      {added ? 'Added' : 'Add'}
-                    </button>
-                  </>
-                }
-              />
-            );
-          })}
+          {/* Steam rows first, then mod rows */}
+          {shown.map((a) => renderRow(a))}
+          {shownMods.map((a) => renderRow(a, a.modName))}
         </ul>
       )}
     </div>

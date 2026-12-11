@@ -139,6 +139,8 @@ router.put('/challenges/:id/items', requireUser, async (req, res) => {
     });
   } catch (err) {
     if (err instanceof SaveRefused) return res.status(err.status).json({ error: err.message });
+    // 23503 = foreign key violation: a mod achievement was deleted after the allowed check.
+    if (err.code === '23503') return res.status(400).json({ error: 'Every achievement must come from a game in your library' });
     throw err;
   }
   await sendChallenge(res, 200, id, req.user.id);

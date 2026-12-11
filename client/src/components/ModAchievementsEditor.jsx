@@ -6,19 +6,39 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import ModAchievementRow from './ModAchievementRow.jsx';
 
 const EMPTY = { apiName: '', name: '', description: '', hidden: false };
+const ACHIEVEMENT_LIMIT = 100; // per mod; the server enforces it too (409)
 
 export default function ModAchievementsEditor({ mod, onChanged }) {
   const { refresh } = useAuth();
   // At most one row is being edited or asked "delete?", and never both: starting one cancels the other.
   const [editingId, setEditingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  // One request at a time across all rows, and its error ({ id, message }) is shown inside the row it belongs to.
+  const [rowBusy, setRowBusy] = useState(false);
+  const [rowError, setRowError] = useState(null);
   const [form, setForm] = useState(EMPTY);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState(null);
 
-  const startEdit = (id) => { setEditingId(id); setDeletingId(null); };
-  const startDelete = (id) => { setDeletingId(id); setEditingId(null); };
-  const cancel = () => { setEditingId(null); setDeletingId(null); };
+  const startEdit = (id) => { setEditingId(id); setDeletingId(null); setRowError(null); };
+  const startDelete = (id) => { setDeletingId(id); setEditingId(null); setRowError(null); };
+  const cancel = () => { setEditingId(null); setDeletingId(null); setRowError(null); };
+  const full = mod.achievements.length >= ACHIEVEMENT_LIMIT;
+
+  // Runs one row request; `work` sends it, and onChanged (reload the page) runs only if it succeeded.
+  async function runRow(id, work) {
+    setRowBusy(true);
+    setRowError(null);
+    try {
+      await work();
+      cancel();
+      onChanged();
+    } catch (err) {
+      if (err.status === 401) refresh();
+      else setRowError({ id, message: err.message });
+    }
+    setRowBusy(false);
+  }
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
   async function add(e) {
@@ -41,27 +61,29 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
 
   return (
     <div>
-      <h3>Achievements ({mod.achievements.length} of 100)</h3>
+      <h3>Achievements ({mod.achievements.length} of {ACHIEVEMENT_LIMIT})</h3>
       {mod.achievements.length === 0 && <p className="muted">This mod has no achievements yet.</p>}
       <ul className="item-list">
         {mod.achievements.map((a) => (
           <ModAchievementRow
             key={a.id}
-            mod={mod}
             achievement={a}
             editing={editingId === a.id} // if the row vanishes, editingId just matches nothing
             deleting={deletingId === a.id}
+            busy={rowBusy}
+            error={rowError?.id === a.id ? rowError.message : null}
             onEdit={() => startEdit(a.id)}
             onAskDelete={() => startDelete(a.id)}
             onCancel={cancel}
-            onChanged={() => { cancel(); onChanged(); }}
+            onSave={(body) => runRow(a.id, () => api(`/mods/${mod.id}/achievements/${a.id}`, { method: 'PATCH', body }))}
+            onDelete={() => runRow(a.id, () => api(`/mods/${mod.id}/achievements/${a.id}`, { method: 'DELETE' }))}
           />
         ))}
       </ul>
 
       <h4>Add achievement</h4>
       <form onSubmit={add}>
-        <fieldset disabled={adding} className="plain-fieldset">
+        <fieldset disabled={adding || full} className="plain-fieldset">
           <div className="form">
             <label className="field">
               API name
@@ -83,9 +105,10 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
           </div>
         </fieldset>
         <div className="button-row">
-          <button type="submit" disabled={adding || form.apiName.trim() === '' || form.name.trim() === ''}>
+          <button type="submit" disabled={adding || full || form.apiName.trim() === '' || form.name.trim() === ''}>
             {adding ? 'Adding…' : 'Add achievement'}
           </button>
+          {full && <span className="muted">{ACHIEVEMENT_LIMIT} achievements is the limit.</span>}
         </div>
         {addError && <p className="error" role="alert">{addError}</p>}
       </form>

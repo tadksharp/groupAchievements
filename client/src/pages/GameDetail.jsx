@@ -1,4 +1,5 @@
-// One owned game: header with progress and a Sync button, then its achievements with filter, sort and search.
+// One owned game: header with progress and a Sync button, then its achievements with filter, sort and search,
+// then a "Mod achievements" section (grouped by mod) when the game has mods.
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -124,7 +125,7 @@ function GameDetailPage({ appId }) {
 
       {game.lastSyncedAt === null && <p className="muted">This game has not been synced yet.</p>}
       {game.lastSyncedAt !== null && game.achievementCount === 0 && (
-        <p className="muted">This game has no achievements.</p>
+        <p className="muted">This game has no Steam achievements.</p>
       )}
 
       {achievements.length > 0 && (

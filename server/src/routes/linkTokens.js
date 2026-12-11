@@ -2,12 +2,11 @@
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { inTransaction, query } from '../db.js';
-import { parseId } from '../ids.js';
+import { parseId, POSTGRES_INTEGER_MAX } from '../ids.js';
+import { LOCK_MOD_SQL } from '../modQueries.js';
 import { newSecret } from '../secrets.js';
 
 const router = Router();
-
-const MAX_ID = 2147483647; // the largest value of a Postgres integer column
 
 // A token joined to its mod's name (which lives on the mod's games row). Never selects token_hash.
 const toLinkToken = (r) => ({ id: r.id, modId: r.mod_id, modName: r.mod_name, createdAt: r.created_at });
@@ -34,20 +33,17 @@ RETURNING id`;
 
 router.post('/link-tokens', requireUser, async (req, res) => {
   const modId = req.body?.modId;
-  if (!Number.isInteger(modId) || modId < 1 || modId > MAX_ID) return res.status(400).json({ error: 'Invalid mod id' });
+  if (!Number.isInteger(modId) || modId < 1 || modId > POSTGRES_INTEGER_MAX) return res.status(400).json({ error: 'Invalid mod id' });
   const secret = newSecret('link');
-  let row;
-  try {
-    // Revoke-then-insert in one transaction: a player never ends up with two active tokens, or with none.
-    row = await inTransaction(async (client) => {
-      await client.query(REVOKE_ACTIVE_SQL, [req.user.id, modId]);
-      return (await client.query(INSERT_SQL, [req.user.id, modId, secret.hash])).rows[0];
-    });
-  } catch (err) {
-    // 23503 = foreign key violation: no such mod (the transaction rolled back, so nothing was revoked).
-    if (err.code === '23503') return res.status(404).json({ error: 'Mod not found' });
-    throw err;
-  }
+  // Revoke-then-insert in one transaction: a player never ends up with two active tokens, or with none.
+  const row = await inTransaction(async (client) => {
+    // The lock makes a second request for this mod wait until the first commits, so it sees and revokes the first one's token.
+    const locked = await client.query(LOCK_MOD_SQL, [modId]);
+    if (locked.rowCount === 0) return null;
+    await client.query(REVOKE_ACTIVE_SQL, [req.user.id, modId]);
+    return (await client.query(INSERT_SQL, [req.user.id, modId, secret.hash])).rows[0];
+  });
+  if (!row) return res.status(404).json({ error: 'Mod not found' });
   // The plaintext exists only in this response; no-store keeps browsers and proxies from caching it.
   res.set('Cache-Control', 'no-store');
   res.status(201).json({ linkToken: toLinkToken(row), plaintext: secret.plaintext });

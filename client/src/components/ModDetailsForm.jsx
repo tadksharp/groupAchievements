@@ -14,9 +14,10 @@ export default function ModDetailsForm({ mod, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const unchanged = name.trim() === mod.name && description === mod.description;
+  // The server trims both, so compare the trimmed text: a saved trailing newline must not leave Save enabled.
+  const unchanged = name.trim() === mod.name && description.trim() === mod.description;
 
-  // Runs one request; `work` returns what to do after it succeeded.
+  // Runs one request; `work` sends it and updates the page (reload or navigate) when it succeeded.
   async function run(work) {
     setBusy(true);
     setError(null);
@@ -40,7 +41,7 @@ export default function ModDetailsForm({ mod, onChanged }) {
   const remove = () =>
     run(async () => {
       await api(`/mods/${mod.id}`, { method: 'DELETE' });
-      navigate('/mods'); // the mod is gone, so there is nothing to reload
+      navigate('/mods'); // the mod is gone, so there is nothing to reload; this component unmounts, so run's later setBusy(false) is ignored
     });
 
   return (
