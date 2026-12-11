@@ -18,6 +18,7 @@ router.get('/challenges', requireUser, async (req, res) => {
       name: r.name,
       quote: r.quote,
       difficulty: r.difficulty,
+      isPublic: r.is_public,
       tags: r.tags,
       gameNames: r.game_names,
       creatorName: r.creator_name,

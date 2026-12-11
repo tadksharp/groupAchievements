@@ -6,7 +6,7 @@ import { query, inTransaction } from '../db.js';
 import {
   MINE_SQL, CHALLENGE_SQL, INSERT_SQL, UPDATE_SQL, DELETE_SQL, INSERT_TAGS_SQL, LOCK_SQL, ALLOWED_SQL, INSERT_ITEMS_SQL, toChallenge,
 } from '../challengeQueries.js';
-import { stampCompletions } from '../completions.js';
+import { stampCompletions, clearStaleCompletions } from '../completions.js';
 import { parseId } from '../ids.js';
 import { parseChallengeFields, parseItems } from '../challengeInput.js';
 
@@ -133,8 +133,8 @@ router.put('/challenges/:id/items', requireUser, async (req, res) => {
       await client.query('DELETE FROM challenge_items WHERE challenge_id = $1', [id]);
       await client.query(INSERT_ITEMS_SQL, [id, achievementIds, notes]);
       await client.query('UPDATE challenges SET updated_at = now() WHERE id = $1', [id]);
-      // Completion follows the current list: clear everyone, then re-stamp those who still have every item.
-      await client.query('UPDATE challenge_participants SET completed_at = NULL WHERE challenge_id = $1', [id]);
+      // Completion follows the current list: clear only those no longer complete (a note-only save keeps every time), then stamp the newly complete.
+      await clearStaleCompletions(client, id);
       await stampCompletions(client, { challengeId: id });
     });
   } catch (err) {

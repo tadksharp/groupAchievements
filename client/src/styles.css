@@ -316,7 +316,7 @@ button.danger { background: var(--danger); }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
 
 /* Green-ish "Completed" badge so it stands apart from tag badges. */
-.badge-done { background: #2e9d5b; }
+.badge-done { background: #1f7a45; }
 
 /* Challenge Detail: the creator's note on an item, styled as a quote. */
 .item-note {

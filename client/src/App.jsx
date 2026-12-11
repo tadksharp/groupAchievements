@@ -23,7 +23,7 @@ export default function App() {
           <Route path="/challenges/mine" element={<MyChallenges />} />
           <Route path="/challenges/new" element={<ChallengeEditor />} />
           <Route path="/challenges/:id" element={<ChallengeDetail />} />
-          <Route path="/challenges/:id/edit"element={<ChallengeEditor />} />
+          <Route path="/challenges/:id/edit" element={<ChallengeEditor />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

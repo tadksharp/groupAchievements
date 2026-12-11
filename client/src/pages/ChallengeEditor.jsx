@@ -6,13 +6,17 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import AchievementPicker from '../components/AchievementPicker.jsx';
 import ChallengeDetailsForm from '../components/ChallengeDetailsForm.jsx';
 import ChallengeItemList from '../components/ChallengeItemList.jsx';
+import { isChallengeId } from '../lib/loadState.js';
 import useChallengeEditor, { EMPTY_DETAILS, detailsToBody } from '../lib/useChallengeEditor.js';
+import NotFound from './NotFound.jsx';
 
 // One route component for both modes: no id in the URL means "new".
 export default function ChallengeEditor() {
   const { id } = useParams();
   // The key makes React start with fresh state whenever the challenge in the URL changes.
-  return id === undefined ? <NewChallenge /> : <EditChallenge key={id} id={id} />;
+  if (id === undefined) return <NewChallenge />;
+  // a non-numeric id ("filters", "mine") is not a challenge: show not-found instead of calling the API
+  return isChallengeId(id) ? <EditChallenge key={id} id={id} /> : <NotFound />;
 }
 
 function NewChallenge() {

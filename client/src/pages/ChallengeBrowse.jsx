@@ -2,14 +2,13 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import ChallengeCard from '../components/ChallengeCard.jsx';
 import { browsePath } from '../lib/browseQuery.js';
-import { DIFFICULTIES } from '../lib/messages.js';
+import { readBrowseFilters } from '../lib/loadState.js';
+import { DIFFICULTIES, LIST_LIMIT_NOTE } from '../lib/messages.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
 
 export default function ChallengeBrowse() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tag = searchParams.get('tag') ?? '';
-  const appId = searchParams.get('appId') ?? '';
-  const difficulty = searchParams.get('difficulty') ?? '';
+  const { tag, appId, difficulty } = readBrowseFilters(searchParams);
   const anyFilter = tag !== '' || appId !== '' || difficulty !== '';
 
   const list = useApiLoad(browsePath({ tag, appId, difficulty }));
@@ -22,12 +21,18 @@ export default function ChallengeBrowse() {
     else next.set(name, value);
     setSearchParams(next);
   }
-  const clearFilters = () => setSearchParams(new URLSearchParams());
+  // Delete only the three filter keys, so any other parameter in the URL stays.
+  function clearFilters() {
+    const next = new URLSearchParams(searchParams);
+    for (const name of ['tag', 'appId', 'difficulty']) next.delete(name);
+    setSearchParams(next);
+  }
 
   // The options come from the server; keep a URL value that is not among them so the select still shows it.
   const tagOptions = filters.data ? filters.data.tags : [];
   const gameOptions = filters.data ? filters.data.games : [];
   const tagMissing = tag !== '' && !tagOptions.some((t) => t.tag === tag);
+  const difficultyMissing = difficulty !== '' && !DIFFICULTIES.some((_, i) => String(i + 1) === difficulty);
   const gameMissing = appId !== '' && !gameOptions.some((g) => String(g.appId) === appId);
 
   const challenges = list.data ? list.data.challenges : null;
@@ -56,6 +61,7 @@ export default function ChallengeBrowse() {
           Difficulty
           <select value={difficulty} onChange={(e) => setFilter('difficulty', e.target.value)}>
             <option value="">Any difficulty</option>
+            {difficultyMissing && <option value={difficulty}>{difficulty}</option>}
             {DIFFICULTIES.map((label, i) => <option key={label} value={String(i + 1)}>{label}</option>)}
           </select>
         </label>
@@ -77,13 +83,14 @@ export default function ChallengeBrowse() {
       {challenges !== null && challenges.length === 0 && (
         anyFilter
           ? <p className="muted">No challenges match these filters.</p>
-          : <p className="muted">No public challenges yet. Make one from <Link to="/challenges/mine">My challenges</Link>.</p>
+          : <p className="muted">No public challenges yet. A challenge appears here once it is public and has at least one achievement. Make one from <Link to="/challenges/mine">My challenges</Link>.</p>
       )}
       {challenges !== null && challenges.length > 0 && (
         <>
+          <h2>Results</h2>
           <p className="muted">
             Showing {challenges.length} {challenges.length === 1 ? 'challenge' : 'challenges'}
-            {challenges.length === 100 && '. Showing the 100 most recently updated.'}
+            {challenges.length === 100 && `. ${LIST_LIMIT_NOTE}`}
           </p>
           <ul className="achievement-list challenge-list">
             {challenges.map((c) => <ChallengeCard key={c.id} challenge={c} to={`/challenges/${c.id}`} />)}

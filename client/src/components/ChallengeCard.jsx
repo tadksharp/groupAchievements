@@ -1,4 +1,4 @@
-// One challenge in a list. Used for Browse and (later) My challenges, so each field is optional.
+// One challenge in a list. Used for Browse and My challenges, so each field is optional.
 import { Link } from 'react-router-dom';
 import ProgressBar from './ProgressBar.jsx';
 import { completionPercent } from '../lib/format.js';
@@ -16,7 +16,7 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
 
   return (
     <li className="challenge-card">
-      <h2 className="challenge-name"><Link to={to}>{c.name}</Link></h2>
+      <h3 className="challenge-name"><Link to={to}>{c.name}</Link></h3>
       {c.creatorName !== undefined && <p className="muted">by {c.creatorName}</p>}
       {c.quote !== '' && <p className="muted">{c.quote}</p>}
       <p className="muted">{facts.join(' · ')}</p>

@@ -120,7 +120,7 @@ SELECT $1, t.achievement_id, t.ord - 1, t.note
 
 // Browse and "joined" lists share one statement; $5 (joined) picks which WHERE branch applies.
 export const BROWSE_SQL = `
-SELECT c.id, c.name, c.quote, c.difficulty, c.updated_at,
+SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
        u.display_name AS creator_name,
        (c.creator_id = $1) AS is_owner,
        -- correlated subqueries: each count is computed on its own, so they cannot multiply each other
@@ -180,4 +180,4 @@ SELECT g.steam_appid AS app_id, g.name,
  -- joining through items means the challenge is never empty; mod games have no steam_appid and are skipped
  WHERE c.is_public AND g.steam_appid IS NOT NULL
  GROUP BY g.id, g.steam_appid, g.name
- ORDER BY g.name`;
+ ORDER BY g.name, g.steam_appid`;

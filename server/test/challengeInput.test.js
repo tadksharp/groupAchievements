@@ -138,7 +138,9 @@ test('a NUL character is rejected with the field error (Postgres text cannot sto
 
 test('browse query: nothing given means no filters', () => {
   assert.deepEqual(parseBrowseQuery({}), { filters: { tag: null, appId: null, difficulty: null, joined: false } });
-  assert.deepEqual(parseBrowseQuery({ tag: '', difficulty: '', appId: '', joined: '', other: 'x' }).filters.tag, null);
+  assert.deepEqual(parseBrowseQuery({ tag: '', difficulty: '', appId: '', joined: '', other: 'x' }), {
+    filters: { tag: null, appId: null, difficulty: null, joined: false },
+  });
 });
 
 test('browse query: valid values are normalised', () => {

@@ -74,7 +74,7 @@ test('lists public challenges with items, newest update first', async () => {
   assert.ok(!Number.isNaN(Date.parse(updatedAt)));
   assert.deepEqual(rest, {
     id: newer, name: 'Newer', quote: '', difficulty: 4, tags: ['co-op', 'speedrun'], gameNames: ['Alpha'],
-    creatorName: 'Other', isOwner: false, itemCount: 2, unlockedCount: 1, participantCount: 1, joined: false, completedAt: null,
+    creatorName: 'Other', isOwner: false, itemCount: 2, unlockedCount: 1, participantCount: 1, joined: false, completedAt: null, isPublic: true,
   });
 });
 
@@ -112,6 +112,8 @@ test('filters combine', async () => {
   const { me, other, a } = await setUp();
   await insertChallenge(other.userId, [a[0]], { difficulty: 5, tags: ['speedrun'] });
   await insertChallenge(other.userId, [a[0]], { difficulty: 2, tags: ['speedrun'] });
+  // matches difficulty and game but not the tag: it must drop out once the tag is part of the query
+  await insertChallenge(other.userId, [a[0]], { difficulty: 5, tags: ['co-op'] });
   const both = await insertChallenge(other.userId, [a[0]], { difficulty: 5, tags: ['speedrun'], name: 'Both' });
   await pool.query(`UPDATE challenges SET updated_at = now() + interval '1 day' WHERE id = $1`, [both]);
   assert.deepEqual((await browse('?tag=speedrun&difficulty=5&appId=10', me.cookie)).map((c) => c.id).slice(0, 1), [both]);
@@ -230,6 +232,15 @@ test('filters lists tags and games of public non-empty challenges with counts', 
     tags: [{ tag: 'speedrun', count: 2 }, { tag: 'co-op', count: 1 }],
     games: [{ appId: 10, name: 'Alpha', count: 2 }, { appId: 20, name: 'Beta', count: 1 }],
   });
+});
+
+test('a game used only by a private challenge is absent from the filters', async () => {
+  const { me, other, a } = await setUp();
+  const beta = await insertAchievement(await insertGame(20, 'Beta'), 'b0');
+  await insertChallenge(other.userId, [a[0]]);
+  await insertChallenge(other.userId, [beta], { isPublic: false });
+  const body = await (await get('/challenges/filters', me.cookie)).json();
+  assert.deepEqual(body.games, [{ appId: 10, name: 'Alpha', count: 1 }]);
 });
 
 test('the browse route is not swallowed by /:id', async () => {

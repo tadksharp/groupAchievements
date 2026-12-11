@@ -92,7 +92,7 @@ export function parseBrowseQuery(query) {
   for (const key of Object.keys(filters)) {
     const raw = query[key];
     if (raw === undefined) continue;
-    // Express gives a repeated parameter as an array and a[b]=c as an object: neither is a single filter value.
+    // Express gives a repeated parameter as an array: not a single filter value. (a[b]=c is just an unknown key named "a[b]" and is ignored.)
     if (typeof raw !== 'string') return { error: 'Invalid filter' };
     if (raw === '') continue; // an empty box in a form means "no filter"
     if (key === 'tag') {

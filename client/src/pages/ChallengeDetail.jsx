@@ -6,12 +6,15 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import ChallengeItemRow from '../components/ChallengeItemRow.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
 import { completionPercent, formatDate } from '../lib/format.js';
+import { isChallengeId } from '../lib/loadState.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
+import NotFound from './NotFound.jsx';
 
 // The key gives each challenge fresh state (busy flag, error, override) when the id in the URL changes.
 export default function ChallengeDetail() {
   const { id } = useParams();
-  return <ChallengeView key={id} id={id} />;
+  // "filters" or "abc" in the address bar matches :id but is not a challenge: show the not-found page, never call the API.
+  return isChallengeId(id) ? <ChallengeView key={id} id={id} /> : <NotFound />;
 }
 
 function ChallengeView({ id }) {
@@ -66,10 +69,12 @@ function ChallengeView({ id }) {
       <p className="muted">
         by {c.creatorName} · Difficulty {c.difficulty} / 5 · {c.participantCount} joined
       </p>
-      <p className="tag-list">
-        {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
-        {!c.isPublic && <span className="badge">Private</span>}
-      </p>
+      {(c.tags.length > 0 || !c.isPublic) && (
+        <p className="tag-list">
+          {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
+          {!c.isPublic && <span className="badge">Private</span>}
+        </p>
+      )}
       {c.isOwner && <Link className="button" to={`/challenges/${c.id}/edit`}>Edit</Link>}
 
       <h2>Your progress</h2>
@@ -91,6 +96,9 @@ function ChallengeView({ id }) {
             <button type="button" className="secondary" disabled={busy} onClick={() => changeMembership(false)}>
               {busy ? 'Leaving…' : 'Leave challenge'}
             </button>
+            {!c.isPublic && !c.isOwner && (
+              <span className="muted">This challenge is private. If you leave, you will not be able to open it again.</span>
+            )}
           </>
         ) : (
           <button type="button" disabled={busy} onClick={() => changeMembership(true)}>

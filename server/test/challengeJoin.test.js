@@ -93,6 +93,7 @@ test('joining twice keeps one row and the first joinedAt', async () => {
   assert.equal(second.joinedAt, first.joinedAt);
   assert.equal(second.participantCount, 1);
   assert.equal((await participants(c)).length, 1);
+  assert.equal((await participants(c))[0].joined_at.toISOString(), first.joinedAt);
 });
 
 test('joining a challenge I have already finished sets completedAt at once', async () => {
@@ -197,6 +198,18 @@ test('each item says whether its game is in my library', async () => {
   assert.deepEqual(challenge.items.map((i) => i.inLibrary), [true, false]);
 });
 
+test('an item of a mod game counts as in my library when I own the parent game', async () => {
+  const creator = await createSteamUserSession('76561198000000001');
+  const me = await createSteamUserSession('76561198000000002');
+  const parent = await insertGame(10);
+  const mod = (await pool.query(`INSERT INTO games (kind, name, parent_game_id) VALUES ('mod', 'Mod', $1) RETURNING id`, [parent])).rows[0].id;
+  const modAch = (await pool.query(`INSERT INTO achievements (game_id, source, api_name, name) VALUES ($1, 'mod', 'm0', 'M') RETURNING id`, [mod])).rows[0].id;
+  const c = await insertChallenge(creator.userId, [modAch]);
+  await ownGame(me.userId, parent);
+  const { challenge } = await (await call('GET', `/challenges/${c}`, me.cookie)).json();
+  assert.deepEqual(challenge.items.map((i) => i.inLibrary), [true]);
+});
+
 // Gives the user game 620 with the schema's two achievements and returns the id of the first ('ACH.SURVIVE_CONTAINER_RIDE').
 async function setUpSyncedGame(userId) {
   const game = await insertGame(620);
@@ -232,7 +245,7 @@ test('a sync with hidden progress does not stamp anything', async () => {
   assert.equal(await completedOf(c, me.userId), null);
 });
 
-test('saving a new item list clears completion for those no longer complete and keeps it for those who still are', async () => {
+test('saving a new item list clears completion for those no longer complete and keeps the time of those who still are', async () => {
   const creator = await createSteamUserSession('76561198000000001');
   const other = await createSteamUserSession('76561198000000002');
   const game = await insertGame(10);
@@ -244,13 +257,28 @@ test('saving a new item list clears completion for those no longer complete and 
   await unlock(other.userId, a);
   await join(c, creator.cookie);
   await join(c, other.cookie);
-  assert.notEqual(await completedOf(c, creator.userId), null);
+  await pool.query(`UPDATE challenge_participants SET completed_at = '2020-01-01T00:00:00Z' WHERE user_id = $1`, [creator.userId]);
   assert.notEqual(await completedOf(c, other.userId), null);
 
   const res = await call('PUT', `/challenges/${c}/items`, creator.cookie, { items: [{ achievementId: a }, { achievementId: b }] });
   assert.equal(res.status, 200);
-  assert.notEqual(await completedOf(c, creator.userId), null);
+  assert.equal((await completedOf(c, creator.userId)).toISOString(), '2020-01-01T00:00:00.000Z');
   assert.equal(await completedOf(c, other.userId), null);
+});
+
+test("a note-only save changes nobody's completion time", async () => {
+  const creator = await createSteamUserSession('76561198000000001');
+  const game = await insertGame(10);
+  await ownGame(creator.userId, game);
+  const a = await insertAchievement(game, 'ach0');
+  const c = await insertChallenge(creator.userId, [a]);
+  await unlock(creator.userId, a);
+  await join(c, creator.cookie);
+  await pool.query(`UPDATE challenge_participants SET completed_at = '2020-01-01T00:00:00Z'`);
+
+  const res = await call('PUT', `/challenges/${c}/items`, creator.cookie, { items: [{ achievementId: a, note: 'fixed a typo' }] });
+  assert.equal(res.status, 200);
+  assert.equal((await completedOf(c, creator.userId)).toISOString(), '2020-01-01T00:00:00.000Z');
 });
 
 test('saving an empty item list clears every completion', async () => {
@@ -265,4 +293,17 @@ test('saving an empty item list clears every completion', async () => {
 
   assert.equal((await call('PUT', `/challenges/${c}/items`, creator.cookie, { items: [] })).status, 200);
   assert.equal(await completedOf(c, creator.userId), null);
+});
+
+test('a participant of someone else\'s private challenge gets 403 for PUT items and DELETE, and nothing changes', async () => {
+  const creator = await createSteamUserSession('76561198000000001');
+  const member = await createSteamUserSession('76561198000000002');
+  const a = await insertAchievement(await insertGame(10), 'ach0');
+  const c = await insertChallenge(creator.userId, [a], { isPublic: false });
+  await addParticipant(c, member.userId);
+  const put = await call('PUT', `/challenges/${c}/items`, member.cookie, { items: [] });
+  assert.equal(put.status, 403);
+  assert.equal((await call('DELETE', `/challenges/${c}`, member.cookie)).status, 403);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM challenge_items WHERE challenge_id = $1', [c])).rows[0].n, 1);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM challenges WHERE id = $1', [c])).rows[0].n, 1);
 });

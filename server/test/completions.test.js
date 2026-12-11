@@ -2,7 +2,7 @@
 import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { pool } from '../src/db.js';
-import { stampCompletions } from '../src/completions.js';
+import { stampCompletions, clearStaleCompletions } from '../src/completions.js';
 import { resetDatabase, createSteamUserSession } from './helpers.js';
 
 before(resetDatabase);
@@ -121,4 +121,68 @@ test('returns the number of rows stamped', async () => {
   await unlock(u2.userId, a);
   assert.equal(await stampCompletions(pool, {}), 2);
   assert.equal(await stampCompletions(pool, {}), 0);
+});
+
+// Marks every participant row as completed in 2020, so a test can see whether a later call changed it.
+const markAllCompleted = () => pool.query(`UPDATE challenge_participants SET completed_at = '2020-01-01T00:00:00Z'`);
+
+test('clearStaleCompletions clears a participant who is missing an item', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const [a, b] = await makeAchievements(2);
+  const c = await makeChallenge(me.userId, [a, b]);
+  await join(c, me.userId);
+  await unlock(me.userId, a);
+  await markAllCompleted();
+  assert.equal(await clearStaleCompletions(pool, c), 1);
+  assert.equal(await completedAt(c, me.userId), null);
+});
+
+test('clearStaleCompletions keeps a participant who has everything', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const [a, b] = await makeAchievements(2);
+  const c = await makeChallenge(me.userId, [a, b]);
+  await join(c, me.userId);
+  await unlock(me.userId, a);
+  await unlock(me.userId, b);
+  await markAllCompleted();
+  assert.equal(await clearStaleCompletions(pool, c), 0);
+  assert.equal((await completedAt(c, me.userId)).toISOString(), '2020-01-01T00:00:00.000Z');
+});
+
+test('clearStaleCompletions clears everyone when the list is empty', async () => {
+  const u1 = await createSteamUserSession('76561198000000001');
+  const u2 = await createSteamUserSession('76561198000000002');
+  const c = await makeChallenge(u1.userId, []);
+  await join(c, u1.userId);
+  await join(c, u2.userId);
+  await markAllCompleted();
+  assert.equal(await clearStaleCompletions(pool, c), 2);
+  assert.equal(await completedAt(c, u1.userId), null);
+  assert.equal(await completedAt(c, u2.userId), null);
+});
+
+test('clearStaleCompletions touches only the given challenge', async () => {
+  const me = await createSteamUserSession('76561198000000001');
+  const [a, b] = await makeAchievements(2);
+  const c1 = await makeChallenge(me.userId, [a, b]);
+  const c2 = await makeChallenge(me.userId, [a, b]);
+  await join(c1, me.userId);
+  await join(c2, me.userId);
+  await markAllCompleted();
+  await clearStaleCompletions(pool, c1);
+  assert.equal(await completedAt(c1, me.userId), null);
+  assert.notEqual(await completedAt(c2, me.userId), null);
+});
+
+test('clearStaleCompletions returns the number cleared', async () => {
+  const u1 = await createSteamUserSession('76561198000000001');
+  const u2 = await createSteamUserSession('76561198000000002');
+  const u3 = await createSteamUserSession('76561198000000003');
+  const [a] = await makeAchievements(1);
+  const c = await makeChallenge(u1.userId, [a]);
+  for (const u of [u1, u2, u3]) await join(c, u.userId);
+  await unlock(u1.userId, a);
+  await markAllCompleted();
+  assert.equal(await clearStaleCompletions(pool, c), 2);
+  assert.equal(await clearStaleCompletions(pool, c), 0);
 });

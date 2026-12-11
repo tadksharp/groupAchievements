@@ -1,6 +1,7 @@
 // The signed-in user's own challenges (each links to its editor) and the challenges they joined.
 import { Link } from 'react-router-dom';
 import ChallengeCard from '../components/ChallengeCard.jsx';
+import { LIST_LIMIT_NOTE } from '../lib/messages.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
 
 export default function MyChallenges() {
@@ -11,6 +12,8 @@ export default function MyChallenges() {
     <section>
       <h1>My challenges</h1>
       <Link className="button" to="/challenges/new">New challenge</Link>
+
+      <h2>Challenges I made</h2>
 
       {mine.error && (
         <>
@@ -29,7 +32,7 @@ export default function MyChallenges() {
               key={c.id}
               challenge={c}
               to={`/challenges/${c.id}/edit`}
-              extra={<Link to={`/challenges/${c.id}`}>View</Link>}
+              extra={<Link to={`/challenges/${c.id}`} aria-label={`View ${c.name}`}>View</Link>}
             />
           ))}
         </ul>
@@ -48,6 +51,7 @@ export default function MyChallenges() {
           You have not joined any challenges yet. <Link to="/challenges">Browse challenges</Link> to find one.
         </p>
       )}
+      {joined.data !== null && joined.data.challenges.length === 100 && <p className="muted">{LIST_LIMIT_NOTE}</p>}
       {joined.data !== null && joined.data.challenges.length > 0 && (
         <ul className="achievement-list challenge-list">
           {joined.data.challenges.map((c) => (
