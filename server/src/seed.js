@@ -6,19 +6,23 @@ import {
   SAMPLE_APP_ID_MIN, SAMPLE_STEAM_IDS, users, games, mods, achievements, unlocks, challenges,
 } from './seedData.js';
 
-// Sample users are the demo user plus the three fixed SteamIDs. $1 = the SteamIDs.
-const IS_SAMPLE_USER = '(u.is_demo OR u.steam_id = ANY($1))';
+// Any number works; it only has to be the same in every seed run. Two seeds take turns on this lock.
+export const SEED_LOCK_ID = 2610;
+
+// "Sample users" below are the demo user plus the three fixed SteamIDs ($1 in those statements).
 
 // Undo everything a previous run created, in an order the foreign keys allow.
 async function reset(client) {
-  // 1. Challenges made by the demo and sample users. Their items, tags and participants go with them (ON DELETE CASCADE).
+  // 1. Challenges made by the demo and sample users. Their items, tags and participants go with them (ON DELETE CASCADE),
+  //    so real users' joins and completions in those challenges are lost too.
   //    This must come before the games are deleted: challenge_items.achievement_id is ON DELETE RESTRICT.
   await client.query(
-    `DELETE FROM challenges WHERE creator_id IN (SELECT u.id FROM users u WHERE ${IS_SAMPLE_USER})`, [SAMPLE_STEAM_IDS]);
+    `DELETE FROM challenges WHERE creator_id IN (SELECT u.id FROM users u WHERE u.is_demo OR u.steam_id = ANY($1))`,
+    [SAMPLE_STEAM_IDS]);
 
   // 2. Other users' challenges may still hold sample achievements (a real user added one to their own challenge).
-  //    RESTRICT would block deleting the games, so remove just those items first. "Doomed" games are the sample Steam
-  //    games, mods under them (whoever wrote them: they go by cascade) and mods written by the demo or sample users.
+  //    RESTRICT would block deleting the games, so remove just those items first: a real user's challenge loses them.
+  //    "Doomed" games are the sample Steam games, mods under them (whoever wrote them: they go by cascade) and mods written by the demo or sample users.
   //    The remaining items keep their positions, which may now have gaps: allowed, positions must be unique, not contiguous.
   const removed = await client.query(
     `DELETE FROM challenge_items
@@ -26,16 +30,18 @@ async function reset(client) {
         SELECT a.id FROM achievements a JOIN games g ON g.id = a.game_id
          WHERE g.steam_appid >= $2
             OR g.parent_game_id IN (SELECT id FROM games WHERE steam_appid >= $2)
-            OR g.id IN (SELECT m.game_id FROM mods m JOIN users u ON u.id = m.author_id WHERE ${IS_SAMPLE_USER}))
+            OR g.id IN (SELECT m.game_id FROM mods m JOIN users u ON u.id = m.author_id
+                          WHERE u.is_demo OR u.steam_id = ANY($1)))
       RETURNING challenge_id`,
     [SAMPLE_STEAM_IDS, SAMPLE_APP_ID_MIN]);
   // Someone who had finished such a challenge may no longer be complete, or the challenge may now be empty.
   for (const id of new Set(removed.rows.map((r) => r.challenge_id))) await clearStaleCompletions(client, id);
 
-  // 3. Games of mods written by the demo or sample users. Cascades to the mod, its achievements, keys, tokens and unlocks.
+  // 3. Games of mods written by the demo or sample users. Cascades to the mod, its achievements, keys, link tokens
+  //    and unlocks: real users lose their link tokens for these mods and their unlocks of these mods' achievements.
   await client.query(
     `DELETE FROM games WHERE id IN (
-       SELECT m.game_id FROM mods m JOIN users u ON u.id = m.author_id WHERE ${IS_SAMPLE_USER})`,
+       SELECT m.game_id FROM mods m JOIN users u ON u.id = m.author_id WHERE u.is_demo OR u.steam_id = ANY($1))`,
     [SAMPLE_STEAM_IDS]);
 
   // 4. The sample Steam games (real app ids are far below the sample range). Cascades to their achievements,
@@ -46,18 +52,22 @@ async function reset(client) {
   await client.query('DELETE FROM users WHERE steam_id = ANY($1)', [SAMPLE_STEAM_IDS]);
 
   // 6. What the demo user collected (the sample users' rows went with them in step 5). Last, because it needs nothing above.
-  for (const table of ['user_games', 'user_achievements', 'challenge_participants', 'link_tokens']) {
-    await client.query(`DELETE FROM ${table} WHERE user_id IN (SELECT id FROM users WHERE is_demo)`);
-  }
+  await client.query('DELETE FROM user_games WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
+  await client.query('DELETE FROM user_achievements WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
+  await client.query('DELETE FROM challenge_participants WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
+  await client.query('DELETE FROM link_tokens WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
 }
 
-// now() minus a number of days, computed in SQL so the data always looks recent. A null number gives NULL (unknown time).
-const DAYS_AGO = (param) => `now() - make_interval(days => ${param}::int)`;
+// Dates below are `now() - make_interval(days => $n::int)`: computed in SQL so the data always looks recent,
+// and a null number gives NULL (unknown time).
 
 export async function runSeed(pool) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Two seeds at once would interleave their deletes and inserts; this makes the second wait for the first.
+    // Released automatically at COMMIT or ROLLBACK.
+    await client.query('SELECT pg_advisory_xact_lock($1)', [SEED_LOCK_ID]);
     await reset(client);
 
     // key -> database id, so the data can refer to rows by key.
@@ -83,13 +93,13 @@ export async function runSeed(pool) {
       ids.games.set(g.key, { id: rows[0].id, kind: 'steam' });
       for (const [owner, [playtime, syncedDaysAgo]] of Object.entries(g.owners)) {
         await client.query(
-          `INSERT INTO user_games (user_id, game_id, playtime_minutes, last_synced_at) VALUES ($1, $2, $3, ${DAYS_AGO('$4')})`,
+          `INSERT INTO user_games (user_id, game_id, playtime_minutes, last_synced_at) VALUES ($1, $2, $3, now() - make_interval(days => $4::int))`,
           [ids.users.get(owner), rows[0].id, playtime, syncedDaysAgo]);
       }
     }
     // The owned-games list counts as fetched, which is what stops the Library asking for a first sync.
     await client.query(
-      `UPDATE users SET library_synced_at = ${DAYS_AGO('$2')} WHERE id = ANY($1)`,
+      `UPDATE users SET library_synced_at = now() - make_interval(days => $2::int) WHERE id = ANY($1)`,
       [[ids.users.get('demo'), ids.users.get('author')], 1]);
 
     // Mods: a games row of kind 'mod' under the Steam game, a mods row, and API keys. Only hashes are stored;
@@ -105,7 +115,7 @@ export async function runSeed(pool) {
       for (const k of m.keys) {
         const secret = newSecret('modkey');
         await client.query(
-          `INSERT INTO api_keys (mod_id, key_hash, key_prefix, label, revoked_at) VALUES ($1, $2, $3, $4, ${DAYS_AGO('$5')})`,
+          `INSERT INTO api_keys (mod_id, key_hash, key_prefix, label, revoked_at) VALUES ($1, $2, $3, $4, now() - make_interval(days => $5::int))`,
           [mod.rows[0].id, secret.hash, secret.prefix, k.label, k.revokedDaysAgo]);
       }
     }
@@ -126,7 +136,7 @@ export async function runSeed(pool) {
 
     for (const u of unlocks) {
       await client.query(
-        `INSERT INTO user_achievements (user_id, achievement_id, unlocked_at) VALUES ($1, $2, ${DAYS_AGO('$3')})`,
+        `INSERT INTO user_achievements (user_id, achievement_id, unlocked_at) VALUES ($1, $2, now() - make_interval(days => $3::int))`,
         [ids.users.get(u.user), ids.achievements.get(u.achievement), u.daysAgo]);
     }
 
@@ -134,7 +144,7 @@ export async function runSeed(pool) {
     for (const c of challenges) {
       const { rows } = await client.query(
         `INSERT INTO challenges (creator_id, name, quote, difficulty, is_public, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, ${DAYS_AGO('$6')}, ${DAYS_AGO('$6')}) RETURNING id`,
+         VALUES ($1, $2, $3, $4, $5, now() - make_interval(days => $6::int), now() - make_interval(days => $6::int)) RETURNING id`,
         [ids.users.get(c.creator), c.name, c.quote, c.difficulty, c.isPublic, c.daysAgo]);
       const id = rows[0].id;
       ids.challenges.set(c.key, id);
@@ -148,7 +158,7 @@ export async function runSeed(pool) {
       }
       for (const j of c.joins) {
         await client.query(
-          `INSERT INTO challenge_participants (challenge_id, user_id, joined_at) VALUES ($1, $2, ${DAYS_AGO('$3')})`,
+          `INSERT INTO challenge_participants (challenge_id, user_id, joined_at) VALUES ($1, $2, now() - make_interval(days => $3::int))`,
           [id, ids.users.get(j.user), j.daysAgo]);
       }
     }

@@ -3,7 +3,7 @@
 import { isText, length } from './challengeInput.js';
 import { POSTGRES_INTEGER_MAX } from './ids.js';
 
-const API_NAME_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+export const API_NAME_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
 // Each checker returns { value } or { error }.
 const textChecker = (min, max, message) => (v) => {

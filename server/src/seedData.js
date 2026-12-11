@@ -13,12 +13,12 @@ export const users = [
   { key: 'rival', steamId: SAMPLE_STEAM_IDS[2], name: 'Sample Rival' },
 ];
 
-// Steam-kind games. `owners` get a user_games row; playtime and last sync are per owner.
+// Steam-kind games. `owners` get a user_games row (every user with an unlock here); playtime and last sync are per owner.
 export const games = [
-  { key: 'emberfall', appId: 2000000001, name: 'Emberfall', owners: { demo: [2400, 3], author: [1200, 20] } },
-  { key: 'tidewrack', appId: 2000000002, name: 'Tidewrack Station', owners: { demo: [900, 5], author: [300, 20] } },
+  { key: 'emberfall', appId: 2000000001, name: 'Emberfall', owners: { demo: [2400, 3], author: [1200, 20], player: [800, 6], rival: [450, 9] } },
+  { key: 'tidewrack', appId: 2000000002, name: 'Tidewrack Station', owners: { demo: [900, 5], author: [300, 20], player: [500, 7] } },
   { key: 'lanternwood', appId: 2000000003, name: 'Lanternwood', owners: { demo: [150, 8], author: [60, 20] } },
-  { key: 'cinder', appId: 2000000004, name: 'Cinder Circuit', owners: { author: [2000, 20] } }, // not in the demo library
+  { key: 'cinder', appId: 2000000004, name: 'Cinder Circuit', owners: { author: [2000, 20], rival: [350, 11] } }, // not in the demo library
 ];
 
 // Mods: each has its own games row (kind 'mod') under its parent Steam game. Key plaintexts are thrown away.
@@ -63,7 +63,7 @@ export const achievements = {
     a('ACH_WANDERER', 'Wanderer', 'Walk 5 km through the woods.', 67.8),
     a('ACH_FOX_FRIEND', 'Fox Friend', 'Befriend the fox.', 26),
     a('ACH_MOONLIT_PATH', 'Moonlit Path', 'Follow the path at night.', 11.5),
-    a('ACH_HOLLOW_TREE', 'Hollow Tree', 'Find the hollow tree.', 2.4),
+    a('ACH_HOLLOW_TREE', 'Hollow Tree', 'Find the hollow tree.', 0.07), // under 0.1%
     a('ACH_WOODS_AWAKE', 'The Woods Awake', '', 0.9, true),
   ],
   cinder: [
@@ -73,6 +73,7 @@ export const achievements = {
     a('ACH_PERFECT_SYNC', 'Perfect Sync', 'Chain 5 perfect corners.', 12.6),
     a('ACH_NO_BRAKES', 'No Brakes', 'Win a race without braking.', 4.8),
     a('ACH_CIRCUIT_MASTER', 'Circuit Master', 'Win every circuit.', 1.7),
+    a('ACH_GHOST_LAP', 'Ghost Lap', '', 0.5, true),
   ],
   deepembers: [
     a('forge_ember', 'Ember Forged', 'Forge your first ember blade.', null),
@@ -83,6 +84,7 @@ export const achievements = {
   nightshift: [
     a('night_owl', 'Night Owl', 'Survive a full night shift.', null),
     a('lights_out', 'Lights Out', 'Finish a shift with the lights off.', null),
+    a('last_signal', 'The Last Signal', 'Hear the final transmission from the lower deck.', null, true),
   ],
 };
 

@@ -42,6 +42,14 @@ test('curlFor escapes a single quote in the body for the shell', () => {
   assert.ok(text.endsWith(`-d '{"achievement":"it'\\''s"}'`));
 });
 
+test('curlFor never includes a key or token it is handed', () => {
+  const text = curlFor({
+    method: 'POST', path: '/unlock', body: { achievement: 'a' }, origin: 'https://app.example',
+    key: 'modkey_SECRETSECRETSECRET', token: 'link_SECRETSECRETSECRET',
+  });
+  assert.equal(text.includes('SECRET'), false);
+});
+
 test('callModApi sends both headers, a JSON body and no cookies', async () => {
   const calls = stubFetch(jsonAnswer(200, { ok: true }));
   const result = await callModApi({ method: 'POST', path: '/unlock', key: 'K', token: 'T', body: { achievement: 'a' } });

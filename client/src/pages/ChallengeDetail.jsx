@@ -89,7 +89,7 @@ function ChallengeView({ id }) {
       )}
       <p className="muted">
         {user.isDemo
-          ? 'The demo account cannot sync with Steam. Mod achievements unlock through the Test console.'
+          ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
           : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
       </p>
 

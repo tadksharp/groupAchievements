@@ -122,15 +122,22 @@ router.patch('/mods/:id', requireUser, async (req, res) => {
 router.delete('/mods/:id', requireUser, async (req, res) => {
   const mod = await ownedMod(req, res);
   if (!mod) return;
-  // challenge_items.achievement_id is ON DELETE RESTRICT: count first for a clear message.
-  const { rows: [{ n }] } = await query(MOD_USE_SQL, [mod.id]);
-  if (n > 0) {
-    return res.status(409).json({ error: `This mod's achievements are used in ${n} challenge(s), which may belong to other players, so it cannot be deleted. Revoke its keys to retire it.` });
-  }
   try {
-    const deleted = await query(DELETE_MOD_SQL, [mod.id, req.user.id]);
-    if (deleted.rowCount === 0) return res.status(404).json({ error: 'Mod not found' });
+    await inTransaction(async (client) => {
+      // Achievement creation locks the mod row and then touches its games row; taking the same lock first here
+      // gives both the same order, so they cannot deadlock.
+      const locked = await client.query(LOCK_OWN_MOD_SQL, [mod.id, req.user.id]);
+      if (locked.rowCount === 0) throw new SaveRefused(404, 'Mod not found');
+      // challenge_items.achievement_id is ON DELETE RESTRICT: count first for a clear message.
+      const { rows: [{ n }] } = await client.query(MOD_USE_SQL, [mod.id]);
+      if (n > 0) {
+        throw new SaveRefused(409, `This mod's achievements are used in ${n} challenge(s), which may belong to other players, so it cannot be deleted. Revoke its keys to retire it.`);
+      }
+      const deleted = await client.query(DELETE_MOD_SQL, [mod.id, req.user.id]);
+      if (deleted.rowCount === 0) throw new SaveRefused(404, 'Mod not found');
+    });
   } catch (err) {
+    if (err instanceof SaveRefused) return res.status(err.status).json({ error: err.message });
     // A challenge started using an achievement between the count and the delete.
     if (isStillReferenced(err)) return res.status(409).json({ error: "This mod's achievements are used in a challenge, which may belong to another player, so it cannot be deleted. Revoke its keys to retire it." });
     throw err;

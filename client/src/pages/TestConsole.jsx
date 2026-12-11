@@ -26,7 +26,7 @@ export default function TestConsole() {
     <section>
       <h1>Mod test console</h1>
       <p>This page plays the part of a game mod. It calls the public mod API with an API key and your link token, exactly as a real mod would.</p>
-      {user.isDemo && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one.</p>}
+      {user.isDemo && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one. Earlier visitors may already have unlocked the sample achievements.</p>}
 
       <h2>1. Mod</h2>
       {list.length === 0 ? (

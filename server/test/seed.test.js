@@ -3,7 +3,7 @@ import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { pool } from '../src/db.js';
-import { runSeed } from '../src/seed.js';
+import { runSeed, SEED_LOCK_ID } from '../src/seed.js';
 import { newSecret } from '../src/secrets.js';
 import { stampCompletions } from '../src/completions.js';
 import { startTestServer, resetDatabase, cookieFrom, createSteamUserSession } from './helpers.js';
@@ -33,7 +33,7 @@ const rowCounts = async () => (await pool.query(
           (SELECT count(*) FROM api_keys)::int AS keys, (SELECT count(*) FROM users)::int AS users`)).rows[0];
 
 test('runSeed returns the counts it inserted', async () => {
-  assert.deepEqual(await runSeed(pool), { games: 4, achievements: 32, challenges: 7, mods: 2 });
+  assert.deepEqual(await runSeed(pool), { games: 4, achievements: 34, challenges: 7, mods: 2 });
 });
 
 test('the demo library has three games with different unlock shares', async () => {
@@ -82,7 +82,7 @@ test('challenge D has an item from a game outside the demo library', async () =>
   assert.ok(challenge.items.some((i) => i.inLibrary === true));
 });
 
-test('the demo mod has 4 achievements and 2 keys, one revoked; the other mod has 2 achievements', async () => {
+test('the demo mod has 4 achievements and 2 keys, one revoked; the other mod has 3, one hidden', async () => {
   await runSeed(pool);
   const { get, userId } = await demoSession();
   const { mods } = await get('/mods');
@@ -93,7 +93,11 @@ test('the demo mod has 4 achievements and 2 keys, one revoked; the other mod has
   assert.equal(mod.keys.length, 2);
   assert.equal(mod.keys.filter((k) => k.revokedAt !== null).length, 1);
   assert.ok(mod.achievements.some((a) => a.hidden && a.description !== ''));
-  assert.equal(mods.find((m) => !m.isOwner).achievementCount, 2);
+  const other = mods.find((m) => !m.isOwner);
+  assert.equal(other.achievementCount, 3);
+  // A hidden mod achievement of someone else's mod shows its name but not its description until unlocked.
+  const hidden = (await get(`/mods/${other.id}`)).mod.achievements.find((a) => a.hidden);
+  assert.deepEqual([hidden.unlocked, hidden.description], [false, '']);
   const { rows } = await pool.query('SELECT count(*)::int AS n FROM link_tokens WHERE user_id = $1', [userId]);
   assert.equal(rows[0].n, 0);
 });
@@ -101,7 +105,7 @@ test('the demo mod has 4 achievements and 2 keys, one revoked; the other mod has
 test('running the seed twice gives the same counts and no duplicates', async () => {
   await runSeed(pool);
   const first = await rowCounts();
-  assert.deepEqual(await runSeed(pool), { games: 4, achievements: 32, challenges: 7, mods: 2 });
+  assert.deepEqual(await runSeed(pool), { games: 4, achievements: 34, challenges: 7, mods: 2 });
   assert.deepEqual(await rowCounts(), first);
 });
 
@@ -151,4 +155,51 @@ test('one unlock through the mod API completes challenge E', async () => {
   assert.equal(res.status, 200);
   const after = (await get('/challenges?joined=1')).challenges.find((c) => c.id === e.id);
   assert.ok(after.completedAt);
+});
+
+test('a real user complete in a challenge of only sample achievements is no longer complete after a re-seed', async () => {
+  await runSeed(pool);
+  const real = await createSteamUserSession('76561198000000001', 'Real Player');
+  const { rows: [first] } = await pool.query(`SELECT id FROM achievements WHERE api_name = 'ACH_FIRST_LIGHT'`);
+  const own = (await pool.query(`INSERT INTO challenges (creator_id, name) VALUES ($1, 'Only samples') RETURNING id`, [real.userId])).rows[0].id;
+  await pool.query('INSERT INTO challenge_items (challenge_id, achievement_id, position) VALUES ($1, $2, 0)', [own, first.id]);
+  await pool.query('INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, $2)', [real.userId, first.id]);
+  await pool.query('INSERT INTO challenge_participants (challenge_id, user_id) VALUES ($1, $2)', [own, real.userId]);
+  await stampCompletions(pool, {});
+  const completedAt = async () => (await pool.query(
+    'SELECT completed_at FROM challenge_participants WHERE challenge_id = $1 AND user_id = $2', [own, real.userId])).rows[0].completed_at;
+  assert.ok(await completedAt(), 'complete before the re-seed');
+
+  await runSeed(pool);
+
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM challenge_items WHERE challenge_id = $1', [own])).rows[0].n, 0);
+  assert.equal(await completedAt(), null, 'an empty challenge is never complete');
+});
+
+test('a seed waits while another seed holds the seed lock', async () => {
+  const holder = await pool.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query('SELECT pg_advisory_xact_lock($1)', [SEED_LOCK_ID]);
+    const pending = runSeed(pool);
+    const early = await Promise.race([pending, new Promise((resolve) => setTimeout(() => resolve('waiting'), 500))]);
+    assert.equal(early, 'waiting');
+    await holder.query('COMMIT'); // releases the lock
+    assert.equal((await pending).games, 4);
+  } finally {
+    holder.release();
+  }
+});
+
+test('the sample data covers rare, hidden and per-player library cases', async () => {
+  await runSeed(pool);
+  const one = async (sql) => (await pool.query(sql)).rows[0].n;
+  assert.ok(await one(`SELECT count(*)::int AS n FROM achievements WHERE source = 'steam' AND global_pct < 0.1`) >= 1);
+  // The game only the author owns has a hidden achievement with no description.
+  assert.equal(await one(`SELECT count(*)::int AS n FROM achievements a JOIN games g ON g.id = a.game_id
+                          WHERE g.steam_appid = 2000000004 AND a.hidden AND a.description = ''`), 1);
+  // Everyone who has unlocked something in a Steam game also owns that game.
+  assert.equal(await one(`SELECT count(*)::int AS n FROM user_achievements ua
+                            JOIN achievements a ON a.id = ua.achievement_id AND a.source = 'steam'
+                           WHERE NOT EXISTS (SELECT 1 FROM user_games ug WHERE ug.user_id = ua.user_id AND ug.game_id = a.game_id)`), 0);
 });

@@ -85,6 +85,45 @@ test('two unlocks at the same moment leave one row and both answer 200', async (
   assert.equal(await unlockCount(), 1);
 });
 
+// A challenge with JUMP and RUN that the player has joined; returns a function that reads their completed_at.
+async function joinChallengeWithBoth(w) {
+  const cid = (await pool.query(`INSERT INTO challenges (creator_id, name) VALUES ($1, 'C') RETURNING id`, [w.author.userId])).rows[0].id;
+  await pool.query('INSERT INTO challenge_items (challenge_id, achievement_id, position) VALUES ($1, $2, 0), ($1, $3, 1)', [cid, w.jump, w.run]);
+  await pool.query('INSERT INTO challenge_participants (challenge_id, user_id) VALUES ($1, $2)', [cid, w.player.userId]);
+  return async () => (await pool.query(
+    'SELECT completed_at FROM challenge_participants WHERE challenge_id = $1 AND user_id = $2', [cid, w.player.userId])).rows[0].completed_at;
+}
+
+test('the last two unlocks of a challenge sent at the same moment still complete it', async () => {
+  for (let round = 0; round < 5; round++) {
+    await pool.query('TRUNCATE users, games RESTART IDENTITY CASCADE'); // fresh data each round
+    const w = await makeWorld();
+    const completedAt = await joinChallengeWithBoth(w);
+    const [a, b] = await Promise.all([unlock(w, 'JUMP'), unlock(w, 'RUN')]);
+    assert.equal(a.status, 200);
+    assert.equal(b.status, 200);
+    assert.ok(await completedAt(), `round ${round}`);
+  }
+});
+
+test('an unlock waits while another transaction holds the player', async () => {
+  // Deterministic version of the race above: holding the user's row must make the unlock wait its turn.
+  // (NO KEY UPDATE, because the foreign key from user_achievements already waits for a plain FOR UPDATE.)
+  const w = await makeWorld();
+  const holder = await pool.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE', [w.player.userId]);
+    const pending = unlock(w);
+    const early = await Promise.race([pending, new Promise((resolve) => setTimeout(() => resolve('waiting'), 500))]);
+    assert.equal(early, 'waiting');
+    await holder.query('COMMIT');
+    assert.equal((await pending).status, 200);
+  } finally {
+    holder.release();
+  }
+});
+
 test('a successful call records last_used_at on the key', async () => {
   const w = await makeWorld();
   assert.equal((await pool.query('SELECT last_used_at FROM api_keys WHERE id = $1', [w.keyId])).rows[0].last_used_at, null);
@@ -108,7 +147,9 @@ test('unknown, other-mod and Steam apiNames are 404', async () => {
 
 test('a bad body is 400', async () => {
   const w = await makeWorld();
-  for (const body of [[], {}, { achievement: 5 }, { achievement: '' }, { achievement: 'x'.repeat(65) }, { achievement: ['JUMP'] }]) {
+  for (const body of [[], {}, { achievement: 5 }, { achievement: '' }, { achievement: 'x'.repeat(65) }, { achievement: ['JUMP'] },
+    // Not matching the API-name pattern: a NUL character (Postgres text cannot hold it) and a space.
+    { achievement: 'A\u0000' }, { achievement: 'Two words' }]) {
     const res = await call('POST', '/unlock', auth(w), body);
     assert.equal(res.status, 400, JSON.stringify(body));
     assert.equal((await res.json()).error, 'Send { "achievement": "<API name>" }');
@@ -227,11 +268,46 @@ test('the rate limit answers 429 with Retry-After, per key', async () => {
   assert.equal((await call('GET', '/status', { authorization: `Bearer ${key2.plaintext}`, 'x-link-token': w.token })).status, 200);
 });
 
+test('requests with a valid key and a bad token count toward the limit', async () => {
+  const w = await makeWorld();
+  app.set('v1RateLimit', { limit: 2, windowSeconds: 60 });
+  const bad = { authorization: `Bearer ${w.key}`, 'x-link-token': 'nope' };
+  assert.equal((await call('GET', '/status', bad)).status, 401);
+  assert.equal((await call('GET', '/status', bad)).status, 401);
+  assert.equal((await call('GET', '/status', auth(w))).status, 429); // the limit is checked before the token
+});
+
+test('a refused unlock inserts nothing', async () => {
+  const w = await makeWorld();
+  app.set('v1RateLimit', { limit: 1, windowSeconds: 60 });
+  assert.equal((await call('GET', '/status', auth(w))).status, 200);
+  assert.equal((await unlock(w)).status, 429);
+  assert.equal(await unlockCount(), 0);
+});
+
+test('every response, errors included, is no-store', async () => {
+  const w = await makeWorld();
+  const responses = [
+    await call('GET', '/status'), // 401 no key
+    await call('GET', '/status', { authorization: `Bearer ${w.key}`, 'x-link-token': 'nope' }), // 401 token
+    await call('POST', '/unlock', auth(w), {}), // 400
+  ];
+  responses.push(await unlock(w, 'NOPE')); // 404
+  app.set('v1RateLimit', { limit: 1, windowSeconds: 60 }); // 3 requests were counted, so the next one is refused
+  responses.push(await call('GET', '/status', auth(w))); // 429
+  assert.deepEqual(responses.map((r) => r.status), [401, 401, 400, 404, 429]);
+  for (const res of responses) assert.equal(res.headers.get('cache-control'), 'no-store', String(res.status));
+});
+
 test('no response contains the key, the token or a hash', async () => {
   const w = await makeWorld();
   const { cases } = await credentialCases(w);
   const texts = [await (await unlock(w)).text(), await (await call('GET', '/status', auth(w))).text()];
   for (const [, headers] of cases) texts.push(await (await call('GET', '/status', headers)).text());
+  texts.push(await (await call('POST', '/unlock', auth(w), {})).text()); // 400
+  texts.push(await (await unlock(w, 'NOPE')).text()); // 404
+  app.set('v1RateLimit', { limit: 1, windowSeconds: 60 });
+  texts.push(await (await call('GET', '/status', auth(w))).text()); // 429
   for (const text of texts) {
     assert.equal(text.includes(w.key), false);
     assert.equal(text.includes(w.token), false);

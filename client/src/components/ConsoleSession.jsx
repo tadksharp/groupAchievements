@@ -19,9 +19,9 @@ export default function ConsoleSession({ modId }) {
   const [pick, setPick] = useState(''); // chosen achievement apiName; '' = the first one
   const [other, setOther] = useState(''); // free-text apiName, for trying a name the mod does not have
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(null); // { message, status } from a key or token request
+  const [problem, setProblem] = useState(null); // { message, status, step } from a key (step 2) or token (step 3) request
   const [log, setLog] = useState([]);
-  const [unlocked, setUnlocked] = useState(false); // true when the latest unlock call succeeded
+  const [unlockNote, setUnlockNote] = useState(null); // null, 'new' or 'again': what the latest unlock call reported
   const nextId = useRef(1); // React keys for log entries
 
   if (loadError) return <><p className="error" role="alert">{loadError}</p><button type="button" onClick={reload}>Try again</button></>;
@@ -30,26 +30,35 @@ export default function ConsoleSession({ modId }) {
   const achievements = mod.achievements;
   const chosen = pick === '' ? (achievements[0]?.apiName ?? '') : pick;
   const apiName = other.trim() !== '' ? other.trim() : chosen; // what "Send unlock" will send
-  const ready = key !== '' && token !== '' && !busy;
+  // A pasted key often carries a space or newline; the server would refuse it, so send it trimmed.
+  const keyText = key.trim();
+  const tokenText = token.trim();
+  const ready = keyText !== '' && tokenText !== '' && !busy;
 
-  // Runs a key or token request. A 401 means the session ended, so refresh() sends the user to sign in.
-  async function session(work) {
+  // Runs a key or token request for step 2 or 3. A 401 means the session ended, so refresh() sends the user to sign in.
+  async function session(step, work) {
     setBusy(true);
     setProblem(null);
     try {
       await work();
     } catch (err) {
       if (err.status === 401) refresh();
-      else setProblem({ message: err.message, status: err.status });
+      else setProblem({ message: err.message, status: err.status, step });
     }
     setBusy(false);
   }
 
-  const createKey = () => session(async () => {
+  const createKey = () => session(2, async () => {
+    // A mod holds at most 5 active keys and the demo account is shared, so repeated use would fill them:
+    // revoke this console's own earlier keys first. Read the list fresh, because the keys on screen may be out of date.
+    const { mod: current } = await api(`/mods/${mod.id}`);
+    for (const old of current.keys.filter((k) => k.label === 'Test console' && k.revokedAt === null)) {
+      await api(`/mods/${mod.id}/keys/${old.id}`, { method: 'DELETE' }); // a failure stops here, so no new key is created
+    }
     const result = await api(`/mods/${mod.id}/keys`, { method: 'POST', body: { label: 'Test console' } });
     setKey(result.plaintext);
   });
-  const generateToken = () => session(async () => {
+  const generateToken = () => session(3, async () => {
     const result = await api('/link-tokens', { method: 'POST', body: { modId: mod.id } });
     setToken(result.plaintext);
   });
@@ -57,7 +66,7 @@ export default function ConsoleSession({ modId }) {
   // Calls the mod API. A 401 here is a normal answer to show in the log, not a lost session, so no refresh().
   async function send(method, path, body) {
     setBusy(true);
-    const result = await callModApi({ method, path, key, token, body });
+    const result = await callModApi({ method, path, key: keyText, token: tokenText, body });
     const entry = {
       id: nextId.current++,
       time: new Date().toLocaleTimeString(),
@@ -67,7 +76,7 @@ export default function ConsoleSession({ modId }) {
       ...result,
     };
     setLog((prev) => [entry, ...prev].slice(0, LOG_LIMIT));
-    setUnlocked(path === '/unlock' && result.status === 200);
+    setUnlockNote(path === '/unlock' && result.status === 200 ? (result.body?.newlyUnlocked ? 'new' : 'again') : null);
     setBusy(false);
   }
 
@@ -79,13 +88,20 @@ export default function ConsoleSession({ modId }) {
         <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
       </label>
       {mod.isOwner ? (
-        <div className="button-row">
-          <button type="button" disabled={busy} onClick={createKey}>Create a key for me</button>
-        </div>
+        <>
+          <div className="button-row">
+            <button type="button" disabled={busy} onClick={createKey}>Create a key for me</button>
+          </div>
+          <p className="muted">To run the curl command yourself, create a key on the mod page, where it can be copied.</p>
+        </>
       ) : (
         <p className="muted">Only the mod's author can create keys. Paste one if you have it.</p>
       )}
-      {problem?.status === 409 && <p className="error" role="alert">{problem.message} <Link to={`/mods/${mod.id}`}>Open the mod page</Link></p>}
+      {problem?.step === 2 && (
+        <p className="error" role="alert">
+          {problem.message}{problem.status === 409 && <> <Link to={`/mods/${mod.id}`}>Open the mod page</Link></>}
+        </p>
+      )}
 
       <h2>3. Link token</h2>
       <label className="field">
@@ -96,7 +112,7 @@ export default function ConsoleSession({ modId }) {
         <button type="button" disabled={busy} onClick={generateToken}>Generate a link token for me</button>
         <span className="muted">This replaces any link token you already have for this mod.</span>
       </div>
-      {problem && problem.status !== 409 && <p className="error" role="alert">{problem.message}</p>}
+      {problem?.step === 3 && <p className="error" role="alert">{problem.message}</p>}
 
       <h2>4. Call the API</h2>
       <div className="form">
@@ -120,10 +136,12 @@ export default function ConsoleSession({ modId }) {
         <button type="button" disabled={!ready || apiName === ''} onClick={() => send('POST', '/unlock', { achievement: apiName })}>Send unlock</button>
         <button type="button" className="secondary" disabled={!ready} onClick={() => send('GET', '/status')}>Get status</button>
       </div>
-      {unlocked && <p>Unlocked. Open a challenge that uses this achievement to see your progress change. <Link to="/challenges/mine">My challenges</Link></p>}
+      {unlockNote === 'new' && <p>Unlocked. Open a challenge that uses this achievement to see your progress change. <Link to="/challenges/mine">My challenges</Link></p>}
+      {unlockNote === 'again' && <p>Already unlocked. On the shared demo account an earlier visitor may have done this; add a new achievement on the mod page to try a fresh unlock.</p>}
 
       <h2>Log</h2>
-      <ConsoleLog entries={log} onClear={() => setLog([])} />
+      {log.length > 0 && <p className="muted">The curl commands use bash syntax.</p>}
+      <ConsoleLog entries={log} onClear={() => { setLog([]); setUnlockNote(null); }} />
     </>
   );
 }

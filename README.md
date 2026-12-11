@@ -4,16 +4,16 @@ A web app where players sync their Steam achievements and build shareable challe
 
 ## Prerequisites
 
-- Node 22 or newer (developed on Node 26)
+- Node 22.12 or newer (developed on Node 26)
 - PostgreSQL
 
 ## Setup
 
 1. `npm install`
 2. Copy `.env.example` to `.env` and fill in the values.
-3. Create two databases: `groupachievements` (dev) and `groupachievements_test` (tests).
+3. Create two databases: `groupachievements` (dev) and `groupachievements_test` (tests), for example `createdb groupachievements` and `createdb groupachievements_test` (or `CREATE DATABASE ...` in `psql`). `.env.example` assumes the user `postgres` on port 5432 with no password: edit `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` if your local Postgres uses another user, password or port.
 4. `npm run migrate`
-5. `npm run seed` (optional, loads the sample data for the demo account; see Sample data)
+5. `npm run seed` (optional, loads the sample data for the demo account; see Sample data). Until you run it the demo account's Library is empty and says the sample data has not been loaded yet.
 6. In two terminals, run `npm run server-dev` and `npm run client-dev`.
 7. Open http://localhost:5173
 
@@ -24,7 +24,7 @@ A web app where players sync their Steam achievements and build shareable challe
 | `npm run client-dev` | Vite dev server for the React app (port 5173, proxies `/api` to the server) |
 | `npm run server-dev` | Express API with auto-restart (port 3000) |
 | `npm run migrate` | Applies new SQL files from `server/migrations/` |
-| `npm run seed` | Resets and refills the demo account's sample data (safe to run again) |
+| `npm run seed` | Resets and refills the demo account's sample data (safe to run again); prints its target database and refuses a remote one unless `SEED_ALLOW_REMOTE=1` |
 | `npm test` | Runs the server tests against the test database, then the client logic tests (sorting, filtering and formatting; no database needed) |
 | `npm run build` | Builds the client into `client/dist/` |
 
@@ -37,12 +37,17 @@ A web app where players sync their Steam achievements and build shareable challe
 | `STEAM_API_KEY` | Steam Web API key (server-side only), required for Steam sync. Get one at https://steamcommunity.com/dev/apikey. Without it the sync routes answer 503 "Steam sync is not set up on this server yet" |
 | `SESSION_SECRET` | Long random string for session security |
 | `APP_URL` | Public URL of the site, e.g. `http://localhost:5173` |
+| `SEED_ALLOW_REMOTE` | Only for `npm run seed`: set to `1` to let it seed a database that is not on this machine (see Seeding production) |
 
 ## Sample data
 
-`npm run seed` fills the demo account with a fictional sample world so every feature can be tried without a Steam library. Everything is made up: four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit", Steam app ids 2000000001 to 2000000004), three sample users with SteamIDs starting with zeros (Sample Author, Sample Player, Sample Rival), two mods (one owned by the demo user, with an active and a revoked API key; no link tokens, so nothing secret is seeded) and seven challenges. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. The challenge "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` achievement through `POST /api/v1/unlock` and it completes.
+`npm run seed` fills the demo account with a fictional sample world so every feature can be tried without a Steam library. Everything is made up: four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit", Steam app ids 2000000001 to 2000000004), three sample users with SteamIDs starting with zeros (Sample Author, Sample Player, Sample Rival), two mods (Deep Embers, owned by the demo user, with an active and a revoked API key; and Night Shift, owned by Sample Author; no link tokens, so nothing secret is seeded) and seven challenges. The data also covers some edge cases on purpose: hidden achievements (a Steam one with no description, a mod one whose description the demo user cannot read until unlocking it) and an achievement rarer than 0.1%. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. The challenge "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` achievement through `POST /api/v1/unlock` and it completes.
 
-The seed is re-runnable and resets the demo account: it deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins and link tokens, then recreates them in one transaction. Real users keep their accounts, games and challenges; only challenge items that point at a deleted sample achievement are removed. Dates are computed from the current time, so the data always looks recent. Run it only against a database you mean to fill.
+The seed is re-runnable and resets the demo account: it deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins and link tokens, then recreates them. Real users keep their accounts, games and own challenges, but a re-seed removes some of their data: their joins and completions in sample or demo-made challenges (those challenges are deleted), their link tokens for the sample mods and their unlocks of those mods' achievements (the mods are deleted), and any of their own challenge items that point at a sample achievement (a challenge left with no items is no longer complete for anyone). Dates are computed from the current time, so the data always looks recent. Run it only against a database you mean to fill.
+
+The seed is one transaction: if it fails, nothing changes and you can run it again. It does not lock the other tables, so it can lose a race with live traffic (for example a player joining a sample challenge at that moment); the next run fixes that. Two seeds cannot interleave: the second waits for the first (a Postgres advisory lock released at commit or rollback).
+
+The command prints which database it is about to change (`Seeding database "name" on host...`, never the user or password) and, if the host is not `localhost`, `127.0.0.1` or `::1`, refuses with exit code 1 unless the environment variable `SEED_ALLOW_REMOTE=1` is set. The check lives in `server/src/seedTarget.js`.
 
 ## Signing in
 
@@ -168,14 +173,16 @@ The page `/console` (nav link "Test console") plays the part of a game mod, so t
 
 Walkthrough for graders:
 
-1. Click "Try the demo account" (after `npm run seed`), then open **Mods** and the sample mod you own.
+1. Click "Try the demo account" (after `npm run seed`), then open **Mods** and the sample mod you own, "Deep Embers".
 2. Press **Open the test console for this mod**. Step 1 shows the mod already chosen.
-3. Step 2: press **Create a key for me**. Step 3: press **Generate a link token for me**. Both fill password-type inputs; the secrets exist only in the page's memory (never the URL, local storage, the log or the curl text).
+3. Step 2: press **Create a key for me** (it first revokes this mod's earlier keys labelled `Test console`, so repeated use never fills the 5-key limit). Step 3: press **Generate a link token for me**. Both fill password-type inputs; the secrets exist only in the page's memory (never the URL, local storage, the log or the curl text).
 4. Step 4: choose the achievement `lava_walker` and press **Send unlock**. The log shows the call as a `curl` command (with `$MOD_KEY` and `$LINK_TOKEN` placeholders), `200 OK` and the JSON answer with `newlyUnlocked: true`.
 5. Press **Send unlock** again: still 200, now `newlyUnlocked: false`. Type a made-up name under "Other API name" to see a 404, or **Get status** to list the mod's achievements.
-6. Open **My challenges** and "Deep Embers Run": it is now complete.
+6. Open **Challenges**, then "Deep Embers Run" (the demo user has joined it): it is now complete.
 
-Changing the mod clears the key, the token and the log. The log keeps the newest 20 calls. The demo account is shared, so if a key or token stops working, someone else replaced it: create a new one. A mod can have 5 active keys; at the limit the console shows the server's message and a link to the mod page to revoke one.
+The completing unlock works once per seed on the shared demo account: after someone has unlocked `lava_walker`, the console answers `newlyUnlocked: false` and says "Already unlocked". To try a fresh unlock, add a new achievement to the mod on its page, put it in a challenge of your own (or any challenge you can edit), join that challenge, then unlock the new achievement from the console. Running `npm run seed` again also resets everything.
+
+Changing the mod clears the key, the token and the log. The log keeps the newest 20 calls. The demo account is shared, so if a key or token stops working, someone else replaced it: create a new one. Earlier visitors may already have unlocked the sample achievements. Pasted keys and tokens are trimmed before they are sent. The console only creates keys for mods you own; to run the logged curl commands yourself, create a key on the mod page, where it can be copied. A mod can have 5 active keys; at the limit the console shows the server's message and a link to the mod page to revoke one.
 
 ### Keys and link tokens
 
@@ -191,12 +198,18 @@ For mod authors. Two endpoints let a mod report unlocks for a player. They do no
 
 | Call | Success | Errors |
 |---|---|---|
-| `POST /api/v1/unlock` with body `{ "achievement": "<apiName>" }` | 200 `{ "achievement": { "apiName", "name" }, "newlyUnlocked": true or false, "unlockedAt" }` | 400 `Send { "achievement": "<API name>" }` (body is not an object, or `achievement` is not a string of 1-64 characters); 401 `Missing or invalid API key`; 401 `Missing or invalid link token`; 404 `This mod has no achievement with that API name`; 429 |
+| `POST /api/v1/unlock` with body `{ "achievement": "<apiName>" }` | 200 `{ "achievement": { "apiName", "name" }, "newlyUnlocked": true or false, "unlockedAt" }` | 400 `Send { "achievement": "<API name>" }` (the body is not an object, or `achievement` is not an API name: 1 to 64 letters, numbers, `_`, `.` or `-`; a body that is not valid JSON at all, including a bare `null`, gets the app-wide 400 `Request body is not valid JSON`); 401 `Missing or invalid API key`; 401 `Missing or invalid link token`; 404 `This mod has no achievement with that API name`; 429 |
 | `GET /api/v1/status` | 200 `{ "mod": { "id", "name" }, "player": { "displayName" }, "achievements": [{ "apiName", "name", "unlocked", "unlockedAt" }] }` in creation order | 401 (both messages as above); 429 |
 
+- **Achievement format.** `achievement` must be a string of 1 to 64 letters, numbers, `_`, `.` and `-` (the same rule as when an author creates the API name, and case matters). Anything else is 400, because such a name can never exist.
 - **Keys and tokens.** A missing, malformed, unknown or revoked key is the same 401, and so is a missing, malformed, unknown, revoked or other-mod token. A key can only unlock achievements of its own mod: a Steam achievement's name or another mod's name answers 404. Descriptions are never returned.
-- **Rate limit.** 60 requests per minute per API key (fixed window). Every request that presents a valid key counts, even if it then fails. Over the limit the answer is 429 `Too many requests. Try again in N seconds.` with a `Retry-After: N` header. The count is kept in the `api_rate_limits` table, so it holds across serverless instances.
-- **Idempotent.** Unlocking again changes nothing: the answer is 200 with `newlyUnlocked: false` and the original `unlockedAt`. Two simultaneous unlocks leave one row. A new unlock also completes any challenge the player has now finished. The player does not need to own the parent game.
+- **Rate limit.** 60 requests per minute per API key (fixed window). Every request that presents a valid key counts, even if it then fails (a bad token, a bad body). The key's `last_used_at` means "last presented": it is set as soon as a valid key arrives, even when the request then fails. Over the limit the answer is 429 `Too many requests. Try again in N seconds.` with a `Retry-After: N` header. The count is kept in the `api_rate_limits` table, so it holds across serverless instances.
+- **Idempotent.** Unlocking again changes nothing: the answer is 200 with `newlyUnlocked: false` and the original `unlockedAt`. Two simultaneous unlocks leave one row, and unlocks for one player are processed one at a time (see Progress and completion). A new unlock also completes any challenge the player has now finished. The player does not need to own the parent game.
+- **Caching.** Every response, errors included, carries `Cache-Control: no-store`.
+- **No CORS.** The API sends no CORS headers, so a web page on another origin cannot call it from a browser; native mods and the same-origin Test Console are unaffected.
+- **Known limits.** The 60 per minute budget is per key, and a key ships inside the mod, so all of a mod's players share it and anyone who extracts the key can use it up. Requests with an unknown or revoked key are not rate limited (each costs one hash and one indexed lookup).
+
+The curl examples use bash syntax (on Windows PowerShell, use Git Bash or adapt the quoting).
 
 ```
 curl -X POST https://YOUR-APP.vercel.app/api/v1/unlock \
@@ -213,6 +226,8 @@ curl https://YOUR-APP.vercel.app/api/v1/status \
 ### Progress and completion
 
 Progress is never stored: it is computed on every read by joining a challenge's items with your own unlocks (`unlockedCount` of `itemCount`). Only the moment of completion is stored, in `challenge_participants.completed_at`. It is stamped by one SQL statement (`server/src/completions.js`) that runs after a game sync (once the unlocks are saved), after you join, and after the creator saves a new item list. A challenge is complete when it has at least one item and you have unlocked every item; an empty challenge is never complete, and an already stamped time is never overwritten. When the creator saves a new item list, `completed_at` is cleared only for participants who are no longer complete (`clearStaleCompletions`, in the same file) and stamped for those who now are; a participant who still has everything keeps their original completion time, so a note-only save changes nothing. Anyone can see and join a public challenge; a private one is visible to its creator and to people who joined it before it was made private. Joining does not require owning the games.
+
+**Unlocks through the mod API.** Unlocks for one player are processed one at a time (each unlock first locks that player's `users` row), so two simultaneous unlocks cannot both miss a completion.
 
 **Known limitation.** Completion is stamped by three callers (a game sync, joining, saving an item list) that run in separate transactions under READ COMMITTED. If a creator saves a new item list in the same few milliseconds that a participant's sync or join completes the old one, that participant can be left marked complete for a list they have not finished (it is corrected the next time the list is saved); the opposite overlap can delay a stamp until the participant's next sync. Taking a lock on the challenge row inside the stamp would close it; it was left out to keep the code simple.
 
@@ -288,6 +303,16 @@ $env:DATABASE_URL = "<value of DATABASE_URL_UNPOOLED>"; npm run migrate; Remove-
 ```
 
 Do not leave `DATABASE_URL` set in your shell, or later local runs would hit production. `.vercel/` is git-ignored.
+
+### Seeding production
+
+To load the sample data on the live site, use the same pattern: the direct (unpooled) connection, set for this one command only, plus the flag that confirms a remote target. The order is: migrate, deploy, seed (the seed needs the current schema, and the app code that reads the sample data should be live).
+
+```powershell
+$env:DATABASE_URL = "<value of DATABASE_URL_UNPOOLED>"; $env:SEED_ALLOW_REMOTE = "1"; npm run seed; Remove-Item Env:DATABASE_URL; Remove-Item Env:SEED_ALLOW_REMOTE
+```
+
+The command prints the database name and host before it changes anything; check them. It deletes and recreates the sample world and resets the demo account (see "Sample data" for what a re-seed removes from real users' data).
 
 ### Deploying
 
