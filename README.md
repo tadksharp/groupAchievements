@@ -71,6 +71,14 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `POST /api/challenges/:id/join` | Signed in: joins a challenge you can see (public, yours, or already joined); joining twice changes nothing; answers `{ challenge }` with `joined: true` |
 | `DELETE /api/challenges/:id/join` | Signed in: leaves a challenge (removes only your own participation, also fine if you never joined); answers `{ ok: true }` |
 | `DELETE /api/challenges/:id` | Signed in, creator only: deletes the challenge with its items, tags and participants; answers `{ ok: true }` |
+| `POST /api/mods` | Signed in: creates a mod (`name`, `parentAppId` required, `description` optional); `parentAppId` must be a Steam game in your library; at most 10 mods per author; answers 201 `{ mod }` |
+| `GET /api/mods` | Signed in: every mod as `{ mods }` (id, name, description, authorName, isOwner, parentGame, achievementCount, createdAt), yours first, then by name, at most 100 |
+| `GET /api/mods/:id` | Signed in: one mod as `{ mod }` with its parent game, `parentInLibrary` and its `achievements` (with your own `unlocked` and `unlockedAt`) |
+| `PATCH /api/mods/:id` | Signed in, author only: changes `name` and/or `description`; `parentAppId` cannot change; answers `{ mod }` |
+| `DELETE /api/mods/:id` | Signed in, author only: deletes the mod with its achievements, keys, tokens and unlocks; answers 409 while a challenge uses one of its achievements |
+| `POST /api/mods/:id/achievements` | Signed in, author only: adds an achievement (`apiName` and `name` required, `description`, `hidden` optional); at most 100 per mod; answers 201 `{ achievement }`, 409 for a repeated `apiName` |
+| `PATCH /api/mods/:id/achievements/:achievementId` | Signed in, author only: changes `name`, `description`, `hidden` (not `apiName`); answers `{ achievement }`; 404 if the achievement is not this mod's |
+| `DELETE /api/mods/:id/achievements/:achievementId` | Signed in, author only: deletes the achievement and its unlocks; 409 while a challenge uses it; answers `{ ok: true }` |
 
 ### Steam sync
 
@@ -116,6 +124,12 @@ Input limits (checked first in `server/src/challengeInput.js` for friendly messa
 Which rules the database also enforces and which only the server code checks:
 - Database constraints too: name, quote and note lengths, the difficulty range (1 to 5), tag length (1 to 30) and lowercase, and one row per achievement per challenge.
 - Server code only: which characters a tag may contain, the 10-tag limit and the 100-item limit.
+
+### Mods
+
+A mod is a row in `mods` plus its own row in `games` (`kind = 'mod'`, `parent_game_id` = the Steam game it modifies); the mod's name lives in `games.name`. Its custom achievements are ordinary `achievements` rows with `source = 'mod'` on that games row, so challenges and progress work for them like for Steam ones. A mod belongs to a Steam game in its author's library, chosen at creation and never changed.
+
+Every signed-in user can read every mod (players need that to link one); only the author can change or delete it (403 otherwise, and an achievement id of a different mod answers 404). Limits: 10 mods per author, 100 achievements per mod, and an achievement's `apiName` (letters, numbers, `_`, `.`, `-`, up to 64) is unique within its mod and cannot change. A mod or achievement that a challenge uses cannot be deleted: the API answers 409 with the number of challenges. A hidden achievement's description is shown only to the author and to players who unlocked it; everyone else gets an empty string.
 
 ### Progress and completion
 

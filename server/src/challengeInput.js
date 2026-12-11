@@ -4,9 +4,9 @@
 import { parseId } from './ids.js';
 
 // Postgres length() counts code points, so count the same way ([...text] splits by code point, not UTF-16 unit).
-const length = (text) => [...text].length;
+export const length = (text) => [...text].length;
 // Postgres text cannot store a NUL character (it would be a 500), so treat it as invalid text.
-const isText = (value) => typeof value === 'string' && !value.includes('\0');
+export const isText = (value) => typeof value === 'string' && !value.includes('\0');
 
 export const TAG_PATTERN = /^[a-z0-9][a-z0-9-]{0,29}$/;
 const MAX_ID = 2147483647; // the largest value of a Postgres integer column
