@@ -1,7 +1,7 @@
 // Tests for the display helpers in src/lib/format.js (plain functions, no browser needed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatRarity, completionPercent, formatPlaytime, initials } from '../src/lib/format.js';
+import { formatRarity, completionPercent, formatPlaytime, initials, firstLetter } from '../src/lib/format.js';
 
 test('formatRarity: unknown, under 0.1, and one decimal otherwise', () => {
   assert.equal(formatRarity(null), 'Rarity unknown');
@@ -35,4 +35,15 @@ test('initials handles one word, extra spaces and empty names', () => {
   assert.equal(initials('  Demo   Player  '), 'DP');
   assert.equal(initials(''), '?');
   assert.equal(initials('   '), '?');
+});
+
+test('initials keeps a whole emoji instead of half a character', () => {
+  assert.equal(initials('😀bob Smith'), '😀S');
+});
+
+test('firstLetter: first character upper-cased, empty for a blank name', () => {
+  assert.equal(firstLetter('emberfall'), 'E');
+  assert.equal(firstLetter('  tide'), 'T');
+  assert.equal(firstLetter(''), '');
+  assert.equal(firstLetter('😀x'), '😀');
 });

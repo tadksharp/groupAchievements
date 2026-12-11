@@ -25,8 +25,14 @@ export function formatDate(iso) {
 }
 
 // Up to two upper-case initials from a display name, for the avatar circle; "?" when the name is blank.
+// Array.from splits by whole characters, so an emoji is not cut in half the way w[0] would.
 export function initials(displayName) {
   const words = displayName.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
-  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  return words.slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('');
+}
+
+// First character of a name, upper-cased, for the icon fallback tiles; '' for an empty or blank name.
+export function firstLetter(name) {
+  return Array.from(name.trim())[0]?.toUpperCase() ?? '';
 }

@@ -1,4 +1,5 @@
-// Public landing page: Steam sign-in link and demo login button.
+// Public landing page: hero with Steam sign-in link, demo login button and an example challenge card,
+// then feature cards, how-it-works steps, a mod-author section and a footer.
 import { useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';

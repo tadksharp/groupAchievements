@@ -27,7 +27,8 @@ export default function AchievementRow({ achievement, action, synced = true, sho
             loading="lazy"
           />
         ) : (
-          <StatusIcon unlocked={unlocked} />
+          // Not synced: no padlock (it would say "Locked"), so the tile stays empty.
+          (synced || unlocked) && <StatusIcon unlocked={unlocked} />
         )}
       </span>
       <div className="achievement-card-body">

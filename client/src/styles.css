@@ -36,6 +36,8 @@ body {
 /* Links that are not buttons: mint, no underline. */
 a:not(.button) { color: var(--accent-text); text-decoration: none; }
 a:not(.button):hover { color: var(--accent-hover); }
+/* Links inside a sentence need a cue besides colour. */
+p a:not(.button) { text-decoration: underline; }
 
 h1, h2, h3 { line-height: 1.2; }
 
@@ -53,7 +55,7 @@ h1, h2, h3 { line-height: 1.2; }
   padding: 0 24px;
 }
 
-/* Breathing room under the last block of every page (there is no footer). */
+/* Breathing room under the last block of every page (the landing page adds its own footer below this). */
 main.container { padding-bottom: 56px; }
 
 /* ---- Header ---- */
@@ -114,6 +116,12 @@ a.brand:hover { color: var(--text); }
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+/* Below about 1100px the three parts no longer fit in one row: brand left and user right on the first row,
+   the tab track alone on the full second row (order puts the tabs after the user area). */
+@media (max-width: 1100px) {
+  .nav-tabs { order: 1; flex-basis: 100%; }
 }
 
 .avatar {
@@ -193,12 +201,16 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  align-items: center; /* buttons beside text keep their height, and the text sits in the middle */
   margin-top: 16px;
 }
 
 /* ---- Pills ---- */
+/* max-width and overflow-wrap: a very long mod or creator name wraps inside its pill instead of squeezing neighbours. */
 .pill {
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--raised);
@@ -217,8 +229,6 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 /* ---- Cards ---- */
@@ -302,7 +312,7 @@ button:disabled {
   font-weight: 700;
 }
 
-/* Every <h3> under a section heading: smaller than .section-title, same on every page. */
+/* Every <h3> or <h4> under a section heading: smaller than .section-title, same on every page. */
 .subsection-title {
   margin: 24px 0 10px;
   font-size: 16px;
@@ -630,8 +640,6 @@ textarea { padding: 10px 14px; }
 
 .challenge-hero-main { flex: 999 1 420px; min-width: 0; }
 
-.challenge-hero-main .page-title { margin-top: 12px; }
-
 .challenge-quote {
   margin: 10px 0 0;
   max-width: 52ch;
@@ -710,11 +718,11 @@ textarea { padding: 10px 14px; }
 .challenge-item-row + .progress { margin-top: 12px; }
 
 /* Browse filters sit in a card. */
-.challenge-filters { padding: 20px; margin-bottom: 0; }
+.challenge-filters { margin-bottom: 0; }
 
 .challenge-results { margin-top: 14px; }
 
-/* "New challenge" sits under the title. */
+/* The primary action link ("New challenge", "Register a mod") sits under the title. */
 .challenge-page-action { margin: 18px 0 0; }
 
 /* ---- Library and game pages ---- */

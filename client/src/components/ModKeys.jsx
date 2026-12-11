@@ -60,33 +60,33 @@ export default function ModKeys({ mod, onChanged }) {
 
       {mod.keys.length > 0 && (
         <div className="card table-scroll">
-        <table className="key-table">
-          <thead>
-            <tr><th>Key</th><th>Label</th><th>Created</th><th>Last used</th><th>Status</th><th><span className="visually-hidden">Actions</span></th></tr>
-          </thead>
-          <tbody>
-            {mod.keys.map((k) => (
-              <tr key={k.id}>
-                <td><code>{k.prefix}…</code></td>
-                <td>{k.label}</td>
-                <td>{formatDate(k.createdAt)}</td>
-                <td>{k.lastUsedAt === null ? 'Never' : formatDate(k.lastUsedAt)}</td>
-                <td>{k.revokedAt === null ? 'Active' : `Revoked on ${formatDate(k.revokedAt)}`}</td>
-                <td>
-                  {k.revokedAt === null && (revokingId === k.id ? (
-                    <div className="item-buttons">
-                      <span>Revoke this key?</span>
-                      <button type="button" className="danger compact" disabled={busy} onClick={() => revoke(k.id)}>Yes, revoke</button>
-                      <button type="button" className="secondary compact" disabled={busy} onClick={() => setRevokingId(null)}>Cancel</button>
-                    </div>
-                  ) : (
-                    <button type="button" className="secondary compact" disabled={busy} aria-label={`Revoke key ${k.prefix}`} onClick={() => setRevokingId(k.id)}>Revoke</button>
-                  ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <table className="key-table">
+            <thead>
+              <tr><th>Key</th><th>Label</th><th>Created</th><th>Last used</th><th>Status</th><th><span className="visually-hidden">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              {mod.keys.map((k) => (
+                <tr key={k.id}>
+                  <td><code>{k.prefix}…</code></td>
+                  <td>{k.label}</td>
+                  <td>{formatDate(k.createdAt)}</td>
+                  <td>{k.lastUsedAt === null ? 'Never' : formatDate(k.lastUsedAt)}</td>
+                  <td>{k.revokedAt === null ? 'Active' : `Revoked on ${formatDate(k.revokedAt)}`}</td>
+                  <td>
+                    {k.revokedAt === null && (revokingId === k.id ? (
+                      <div className="item-buttons">
+                        <span>Revoke this key?</span>
+                        <button type="button" className="danger compact" disabled={busy} onClick={() => revoke(k.id)}>Yes, revoke</button>
+                        <button type="button" className="secondary compact" disabled={busy} onClick={() => setRevokingId(null)}>Cancel</button>
+                      </div>
+                    ) : (
+                      <button type="button" className="secondary compact" disabled={busy} aria-label={`Revoke key ${k.prefix}`} onClick={() => setRevokingId(k.id)}>Revoke</button>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 

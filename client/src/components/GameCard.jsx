@@ -1,6 +1,6 @@
 // One game in the Library grid: icon, name, playtime, completion, and a per-game Sync button.
 import { Link } from 'react-router-dom';
-import { completionPercent, formatPlaytime } from '../lib/format.js';
+import { completionPercent, firstLetter, formatPlaytime } from '../lib/format.js';
 import ProgressBar from './ProgressBar.jsx';
 
 // canSync is false for the demo user; busy disables the button while any sync request runs;
@@ -27,10 +27,11 @@ export default function GameCard({ game, canSync, busy, syncing, error, onSync }
     <li className="card game-card">
       <div className="game-card-head">
         <span className="icon-tile game-card-icon">
+          {/* No icon: the first letter stands in. */}
           {game.iconUrl ? (
             <img src={game.iconUrl} alt="" width="40" height="40" loading="lazy" />
           ) : (
-            <span aria-hidden="true">{game.name.charAt(0)}</span> // no icon: the first letter stands in
+            <span aria-hidden="true">{firstLetter(game.name)}</span>
           )}
         </span>
         <div className="game-card-title">

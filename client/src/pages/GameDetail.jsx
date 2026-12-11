@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import AchievementRow from '../components/AchievementRow.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
-import { completionPercent, formatPlaytime } from '../lib/format.js';
+import { completionPercent, firstLetter, formatPlaytime } from '../lib/format.js';
 import { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
 import { FILTERS, SORTS, filterAndSort } from '../lib/sortAchievements.js';
 import { groupByMod } from '../lib/groupByMod.js';
@@ -99,10 +99,11 @@ function GameDetailPage({ appId }) {
       <div className="card card-hero game-hero">
         <div className="game-hero-head">
           <span className="icon-tile game-hero-icon">
+            {/* No icon: the first letter stands in. */}
             {game.iconUrl ? (
               <img src={game.iconUrl} alt="" width="64" height="64" />
             ) : (
-              <span aria-hidden="true">{game.name.charAt(0)}</span> // no icon: the first letter stands in
+              <span aria-hidden="true">{firstLetter(game.name)}</span>
             )}
           </span>
           <div className="game-hero-title">

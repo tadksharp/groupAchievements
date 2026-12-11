@@ -2,6 +2,7 @@
 // Never changes `items` itself: every edit builds a new array and hands it to onChange.
 // After a move or remove the focused button would vanish or go disabled, so the effect below puts focus on a neighbour.
 import { useEffect, useRef } from 'react';
+import { firstLetter } from '../lib/format.js';
 
 export default function ChallengeItemList({ items, onChange }) {
   const boxRef = useRef(null);
@@ -54,7 +55,7 @@ export default function ChallengeItemList({ items, onChange }) {
                 {item.iconUrl ? (
                   <img src={item.iconUrl} alt="" width="48" height="48" loading="lazy" />
                 ) : (
-                  <span aria-hidden="true">{item.name.charAt(0)}</span>
+                  <span aria-hidden="true">{firstLetter(item.name)}</span>
                 )}
               </span>
               <div className="achievement-card-body">

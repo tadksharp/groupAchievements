@@ -5,7 +5,7 @@ import { completionPercent } from '../lib/format.js';
 
 // `extra` is an optional node shown at the bottom (My challenges passes a "View" link).
 export default function ChallengeCard({ challenge: c, to, extra }) {
-  // Build the "Difficulty 3 / 5 · 5 achievements · 12 joined" line from only the parts that exist.
+  // Build the list of fact pills ("Difficulty 3 / 5", "5 achievements", "12 joined", ...) from only the parts that exist.
   const facts = [`Difficulty ${c.difficulty} / 5`];
   if (c.itemCount !== undefined) facts.push(`${c.itemCount} ${c.itemCount === 1 ? 'achievement' : 'achievements'}`);
   if (c.participantCount !== undefined) facts.push(`${c.participantCount} joined`);
