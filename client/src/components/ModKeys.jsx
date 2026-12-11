@@ -51,7 +51,7 @@ export default function ModKeys({ mod, onChanged }) {
 
   return (
     <div>
-      <h3 className="section-title mod-group-title">API keys</h3>
+      <h3 className="subsection-title">API keys</h3>
       <p className="muted">
         A key lets your mod call the unlock API. Anyone holding it can unlock this mod's achievements, so revoke a key that leaks.
       </p>
@@ -97,12 +97,12 @@ export default function ModKeys({ mod, onChanged }) {
               Label (optional)
               <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={50} />
             </label>
+            <div className="button-row">
+              <button type="submit" disabled={busy || full}>Create key</button>
+              {full && <span className="muted">5 active keys is the limit. Revoke one first.</span>}
+            </div>
           </div>
         </fieldset>
-        <div className="button-row">
-          <button type="submit" disabled={busy || full}>Create key</button>
-          {full && <span className="muted">5 active keys is the limit. Revoke one first.</span>}
-        </div>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
     </div>

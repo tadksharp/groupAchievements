@@ -86,7 +86,7 @@ function ChallengeView({ id }) {
           </p>
 
           <div className="button-row">
-            {c.isOwner && <Link className="button" to={`/challenges/${c.id}/edit`}>Edit</Link>}
+            {c.isOwner && <Link className="button secondary" to={`/challenges/${c.id}/edit`}>Edit</Link>}
             {c.joined ? (
               <>
                 <span>You joined on {formatDate(c.joinedAt)}</span>
@@ -121,7 +121,7 @@ function ChallengeView({ id }) {
         </div>
       </div>
 
-      <p className="muted">
+      <p className="muted challenge-note">
         {user.isDemo
           ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
           : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}

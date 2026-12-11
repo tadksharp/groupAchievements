@@ -99,7 +99,11 @@ function GameDetailPage({ appId }) {
       <div className="card card-hero game-hero">
         <div className="game-hero-head">
           <span className="icon-tile game-hero-icon">
-            {game.iconUrl && <img src={game.iconUrl} alt="" width="64" height="64" />}
+            {game.iconUrl ? (
+              <img src={game.iconUrl} alt="" width="64" height="64" />
+            ) : (
+              <span aria-hidden="true">{game.name.charAt(0)}</span> // no icon: the first letter stands in
+            )}
           </span>
           <div className="game-hero-title">
             <h1 className="page-title">{game.name}</h1>
@@ -171,7 +175,7 @@ function GameDetailPage({ appId }) {
           <h2 className="section-title">Mod achievements</h2>
           {groupByMod(modAchievements).map((group) => (
             <div key={group.modId}>
-              <h3 className="section-title mod-group-title"><Link to={`/mods/${group.modId}`}>{group.modName}</Link></h3>
+              <h3 className="subsection-title"><Link to={`/mods/${group.modId}`}>{group.modName}</Link></h3>
               <ul className="card-grid">
                 {/* synced is always true: a mod unlock does not depend on a Steam sync */}
                 {group.achievements.map((a) => <AchievementRow key={a.id} achievement={a} synced showRarity={false} />)}

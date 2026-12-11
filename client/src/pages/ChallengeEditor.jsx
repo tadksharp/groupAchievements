@@ -47,12 +47,13 @@ function NewChallenge() {
       <form onSubmit={create}>
         {/* A disabled fieldset disables every control inside it, so nothing can be edited while the request runs. */}
         <fieldset disabled={creating} className="plain-fieldset">
-          <ChallengeDetailsForm value={details} onChange={setDetails} />
+          <ChallengeDetailsForm value={details} onChange={setDetails}>
+            <div className="button-row">
+              <button type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create challenge'}</button>
+              {error && <p className="error" role="alert">{error}</p>}
+            </div>
+          </ChallengeDetailsForm>
         </fieldset>
-        <div className="button-row">
-          <button type="submit" disabled={creating}>{creating ? 'Creating…' : 'Create challenge'}</button>
-          {error && <p className="error" role="alert">{error}</p>}
-        </div>
       </form>
     </section>
   );
@@ -111,9 +112,6 @@ function EditChallenge({ id }) {
             {editor.message.text}
           </p>
         )}
-      </div>
-
-      <div className="button-row">
         {confirmingDelete ? (
           <>
             <span>Delete this challenge for good?</span>

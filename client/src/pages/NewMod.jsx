@@ -81,14 +81,14 @@ export default function NewMod() {
                 {games.data.games.map((g) => <option key={g.appId} value={g.appId}>{g.name}</option>)}
               </select>
             </label>
+            <div className="button-row">
+              <button type="submit" disabled={saving || name.trim() === '' || appId === ''}>
+                {saving ? 'Registering…' : 'Register mod'}
+              </button>
+              {error && <p className="error" role="alert">{error}</p>}
+            </div>
           </div>
         </fieldset>
-        <div className="button-row">
-          <button type="submit" disabled={saving || name.trim() === '' || appId === ''}>
-            {saving ? 'Registering…' : 'Register mod'}
-          </button>
-          {error && <p className="error" role="alert">{error}</p>}
-        </div>
       </form>
     </section>
   );

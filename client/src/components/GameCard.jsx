@@ -27,7 +27,11 @@ export default function GameCard({ game, canSync, busy, syncing, error, onSync }
     <li className="card game-card">
       <div className="game-card-head">
         <span className="icon-tile game-card-icon">
-          {game.iconUrl && <img src={game.iconUrl} alt="" width="40" height="40" loading="lazy" />}
+          {game.iconUrl ? (
+            <img src={game.iconUrl} alt="" width="40" height="40" loading="lazy" />
+          ) : (
+            <span aria-hidden="true">{game.name.charAt(0)}</span> // no icon: the first letter stands in
+          )}
         </span>
         <div className="game-card-title">
           <h2 className="game-name"><Link to={`/games/${game.appId}`}>{game.name}</Link></h2>

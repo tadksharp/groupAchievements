@@ -65,7 +65,7 @@ main.container { padding-bottom: 56px; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: 12px 16px;
   padding-top: 16px;
   padding-bottom: 16px;
 }
@@ -93,9 +93,10 @@ a.brand:hover { color: var(--text); }
 }
 
 .nav-tabs a {
-  padding: 10px 16px;
+  padding: 8px 14px;
   border-radius: 999px;
   color: var(--muted);
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -106,7 +107,9 @@ a.brand:hover { color: var(--text); }
   color: var(--text);
 }
 
+/* margin-left: auto pushes the user area to the right edge of the row. */
 .header-user {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -190,7 +193,7 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 1.5rem;
+  margin-top: 16px;
 }
 
 /* ---- Pills ---- */
@@ -258,6 +261,11 @@ button:disabled {
   border-radius: 12px;
   background: var(--raised);
   overflow: hidden;
+  /* The first letter of the name, shown when there is no icon image. */
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .icon-tile img { width: 100%; height: 100%; object-fit: cover; }
@@ -291,6 +299,13 @@ button:disabled {
 .section-title {
   margin: 36px 0 14px;
   font-size: 20px;
+  font-weight: 700;
+}
+
+/* Every <h3> under a section heading: smaller than .section-title, same on every page. */
+.subsection-title {
+  margin: 24px 0 10px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -409,6 +424,14 @@ textarea { padding: 10px 14px; }
 @media (max-width: 600px) {
   .page-title { font-size: 28px; }
   .card-hero { padding: 24px; }
+}
+
+/* Phones: the tab track takes the full row and has softer corners, so wrapped tabs look deliberate. */
+@media (max-width: 700px) {
+  .nav-tabs {
+    flex: 1 1 100%;
+    border-radius: 20px;
+  }
 }
 
 /* ---- Landing page ---- */
@@ -588,6 +611,9 @@ textarea { padding: 10px 14px; }
   color: var(--muted);
 }
 
+/* The demo note sits 16px under the hero buttons. */
+.landing-hero-text .muted { margin-top: 16px; }
+
 /* Phones: smaller headline. */
 @media (max-width: 600px) {
   .landing-title { font-size: 36px; }
@@ -630,6 +656,9 @@ textarea { padding: 10px 14px; }
 }
 
 .challenge-completed { margin: 12px 0 0; }
+
+/* The explanation under the hero must not touch the hero card. */
+.challenge-note { margin-top: 16px; }
 
 /* One achievement card: icon tile on the left, text column filling the rest. */
 .achievement-card {
@@ -676,6 +705,9 @@ textarea { padding: 10px 14px; }
 }
 
 .challenge-item-row { margin-top: 10px; }
+
+/* 12px of air between the last tag row and the progress bar. */
+.challenge-item-row + .progress { margin-top: 12px; }
 
 /* Browse filters sit in a card. */
 .challenge-filters { padding: 20px; margin-bottom: 0; }
@@ -728,7 +760,7 @@ textarea { padding: 10px 14px; }
 
 .game-card-head { display: flex; gap: 12px; align-items: center; }
 
-.game-card-icon { width: 40px; height: 40px; }
+.game-card-icon { width: 40px; height: 40px; font-size: 18px; }
 
 /* min-width: 0 lets a long game name wrap instead of stretching the card. */
 .game-card-title { min-width: 0; }
@@ -747,7 +779,7 @@ textarea { padding: 10px 14px; }
 
 .game-hero-head { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
 
-.game-hero-icon { width: 64px; height: 64px; border-radius: 16px; }
+.game-hero-icon { width: 64px; height: 64px; border-radius: 16px; font-size: 28px; }
 
 .game-hero-title { flex: 1 1 200px; min-width: 0; }
 
@@ -758,9 +790,6 @@ textarea { padding: 10px 14px; }
 .game-hero-progress .muted { margin: 0 0 8px; }
 
 .game-hero-sync { align-self: flex-start; }
-
-/* Sub-headings (mod groups, dashboard parts) are smaller than the section heading above them. */
-.mod-group-title { margin: 24px 0 12px; font-size: 17px; }
 
 /* An action button (the picker's "Add") stays vertically centred in its card. */
 .achievement-card > button { align-self: center; }
@@ -786,6 +815,12 @@ textarea { padding: 10px 14px; }
 
 /* flex-basis 240px lets the buttons drop below the text instead of squeezing it. */
 .item-row .achievement-card-body { flex: 1 1 240px; }
+
+/* A form's own buttons are the last row inside its card; the card's gap already spaces them. */
+.form .button-row { margin-top: 0; }
+
+/* The line above a lone action button needs 12px of air before it. */
+.panel-intro { margin-bottom: 12px; }
 
 .note-input { width: 100%; margin-top: 8px; }
 
@@ -830,7 +865,8 @@ a + .page-title { margin-top: 12px; }
 }
 
 /* The keys table scrolls sideways inside its card; min-width stops the columns being crushed on a phone. */
-.table-scroll { overflow-x: auto; margin: 16px 0; }
+/* position: relative makes the card the anchor of the absolutely placed .visually-hidden header, so it cannot stretch the page. */
+.table-scroll { position: relative; overflow-x: auto; margin: 16px 0; }
 
 .key-table { width: 100%; min-width: 640px; border-collapse: collapse; }
 

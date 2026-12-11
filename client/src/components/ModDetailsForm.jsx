@@ -56,12 +56,14 @@ export default function ModDetailsForm({ mod, onChanged }) {
             Description
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} rows={4} />
           </label>
+          <div className="button-row">
+            <button type="submit" disabled={busy || unchanged || name.trim() === ''}>
+              Save details
+            </button>
+          </div>
         </div>
       </fieldset>
       <div className="button-row">
-        <button type="submit" disabled={busy || unchanged || name.trim() === ''}>
-          Save details
-        </button>
         {confirmingDelete ? (
           <>
             <span>Delete this mod for good? Its achievements, keys and players' unlocks go with it.</span>

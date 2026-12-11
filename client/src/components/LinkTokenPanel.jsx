@@ -46,7 +46,7 @@ export default function LinkTokenPanel({ mod, onChanged }) {
 
   return (
     <div>
-      <p className="muted">A link token lets this mod unlock its achievements for you. Paste it into the mod's settings.</p>
+      <p className="muted panel-intro">A link token lets this mod unlock its achievements for you. Paste it into the mod's settings.</p>
       {/* key: a new token gets a fresh box, so its "Copied" label starts over */}
       {plaintext !== null && (
         <SecretBox key={plaintext} label="Your link token" value={plaintext} onDismiss={() => setPlaintext(null)} />

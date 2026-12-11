@@ -49,9 +49,13 @@ export default function ChallengeItemList({ items, onChange }) {
         <ol className="stack-list">
           {items.map((item, index) => (
             <li key={item.achievementId} className="card item-row">
-              {/* An achievement without an icon (a mod's) leaves the tile empty. */}
+              {/* An achievement without an icon (a mod's) shows its first letter instead. */}
               <span className="icon-tile">
-                {item.iconUrl && <img src={item.iconUrl} alt="" width="48" height="48" loading="lazy" />}
+                {item.iconUrl ? (
+                  <img src={item.iconUrl} alt="" width="48" height="48" loading="lazy" />
+                ) : (
+                  <span aria-hidden="true">{item.name.charAt(0)}</span>
+                )}
               </span>
               <div className="achievement-card-body">
                 <h3 className="achievement-name">{item.name}</h3>

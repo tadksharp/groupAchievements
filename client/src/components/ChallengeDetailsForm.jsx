@@ -1,7 +1,7 @@
-// Controlled form for a challenge's details; the parent owns the values and the Save button.
+// Controlled form for a challenge's details; the parent owns the values. `children` (a submit row) renders as the card's last row.
 import { DIFFICULTIES } from '../lib/messages.js';
 
-export default function ChallengeDetailsForm({ value, onChange }) {
+export default function ChallengeDetailsForm({ value, onChange, children }) {
   // Copy the old values and replace one field, so the parent always gets a new object.
   const set = (field) => (e) => onChange({ ...value, [field]: e.target.value });
 
@@ -37,6 +37,7 @@ export default function ChallengeDetailsForm({ value, onChange }) {
         />
         Public: anyone can find and join this challenge
       </label>
+      {children}
     </div>
   );
 }

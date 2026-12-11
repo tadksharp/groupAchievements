@@ -61,7 +61,7 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
 
   return (
     <div>
-      <h3 className="section-title mod-group-title">Achievements ({mod.achievements.length} of {ACHIEVEMENT_LIMIT})</h3>
+      <h3 className="subsection-title">Achievements ({mod.achievements.length} of {ACHIEVEMENT_LIMIT})</h3>
       {mod.achievements.length === 0 && <p className="muted">This mod has no achievements yet.</p>}
       <ul className="stack-list">
         {mod.achievements.map((a) => (
@@ -81,7 +81,7 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
         ))}
       </ul>
 
-      <h4 className="section-title mod-group-title">Add achievement</h4>
+      <h4 className="subsection-title">Add achievement</h4>
       <form onSubmit={add}>
         <fieldset disabled={adding || full} className="plain-fieldset">
           <div className="form">
@@ -102,14 +102,14 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
               <input type="checkbox" checked={form.hidden} onChange={(e) => setForm({ ...form, hidden: e.target.checked })} />
               Hidden: the description stays secret until a player unlocks it
             </label>
+            <div className="button-row">
+              <button type="submit" disabled={adding || full || form.apiName.trim() === '' || form.name.trim() === ''}>
+                {adding ? 'Adding…' : 'Add achievement'}
+              </button>
+              {full && <span className="muted">{ACHIEVEMENT_LIMIT} achievements is the limit.</span>}
+            </div>
           </div>
         </fieldset>
-        <div className="button-row">
-          <button type="submit" disabled={adding || full || form.apiName.trim() === '' || form.name.trim() === ''}>
-            {adding ? 'Adding…' : 'Add achievement'}
-          </button>
-          {full && <span className="muted">{ACHIEVEMENT_LIMIT} achievements is the limit.</span>}
-        </div>
         {addError && <p className="error" role="alert">{addError}</p>}
       </form>
     </div>
