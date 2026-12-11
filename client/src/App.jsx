@@ -13,6 +13,7 @@ import Mods from './pages/Mods.jsx';
 import MyChallenges from './pages/MyChallenges.jsx';
 import NewMod from './pages/NewMod.jsx';
 import NotFound from './pages/NotFound.jsx';
+import TestConsole from './pages/TestConsole.jsx';
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/mods" element={<Mods />} />
           <Route path="/mods/new" element={<NewMod />} />
           <Route path="/mods/:id" element={<ModDetail />} />
+          <Route path="/console" element={<TestConsole />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

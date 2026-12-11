@@ -355,3 +355,36 @@ button.danger { background: var(--danger); }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Test Console: the request log. <pre> blocks wrap long lines (curl text, JSON) instead of widening the page. */
+.console-log { list-style: none; padding: 0; margin: 1rem 0; }
+.console-entry {
+  background: var(--surface);
+  border: 1px solid #2a2e3a;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.console-entry-head { margin: 0.25rem 0; }
+.console-pre {
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  background: #11131a;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Test Console: the key and token inputs are password-type (so a shoulder-surfer sees dots), styled like the text inputs. */
+input[type="password"] {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font-size: 1rem;
+  font-family: inherit;
+  width: 100%;
+  max-width: 600px;
+}

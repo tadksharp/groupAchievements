@@ -160,11 +160,26 @@ On your own mod's page (`/mods/:id`) an extra **Mod dashboard** appears; other p
 3. Under **Achievements (N of 100)** use **Add achievement**: an API name (the id your mod sends; it cannot be changed later), a name, a description and a Hidden checkbox. **Edit** changes everything except the API name (one row at a time); **Delete** asks first and is refused while a challenge uses the achievement.
 4. Under **API keys** press **Create key**, copy the key and press **Done** (it is shown once). A mod can have 5 active keys; **Revoke** (with a confirm) frees a slot. Revoked keys stay in the list.
 
-Next build step: the Mod Test Console will let you send an unlock with one of these keys and a player's link token, and see the result, before wiring the key into your real mod.
+The **Test console** (next section) lets you send an unlock with one of these keys and a link token and see the result, before wiring the key into your real mod.
+
+### Mod Test Console
+
+The page `/console` (nav link "Test console") plays the part of a game mod, so the mod features can be tried without installing one. It calls the public API (`/api/v1/unlock` and `/api/v1/status`) from the browser with only the two headers and no session cookie. `/console?mod=<id>` preselects a mod; the mod page links to it.
+
+Walkthrough for graders:
+
+1. Click "Try the demo account" (after `npm run seed`), then open **Mods** and the sample mod you own.
+2. Press **Open the test console for this mod**. Step 1 shows the mod already chosen.
+3. Step 2: press **Create a key for me**. Step 3: press **Generate a link token for me**. Both fill password-type inputs; the secrets exist only in the page's memory (never the URL, local storage, the log or the curl text).
+4. Step 4: choose the achievement `lava_walker` and press **Send unlock**. The log shows the call as a `curl` command (with `$MOD_KEY` and `$LINK_TOKEN` placeholders), `200 OK` and the JSON answer with `newlyUnlocked: true`.
+5. Press **Send unlock** again: still 200, now `newlyUnlocked: false`. Type a made-up name under "Other API name" to see a 404, or **Get status** to list the mod's achievements.
+6. Open **My challenges** and "Deep Embers Run": it is now complete.
+
+Changing the mod clears the key, the token and the log. The log keeps the newest 20 calls. The demo account is shared, so if a key or token stops working, someone else replaced it: create a new one. A mod can have 5 active keys; at the limit the console shows the server's message and a link to the mod page to revoke one.
 
 ### Keys and link tokens
 
-A mod API key (`modkey_...`) lets the mod's own code prove which mod it is; a player link token (`link_...`) lets that mod's code name one player. The public API that uses them (`/api/v1/unlock` and `/api/v1/status`) arrives in the next build step; this step only creates and revokes them.
+A mod API key (`modkey_...`) lets the mod's own code prove which mod it is; a player link token (`link_...`) lets that mod's code name one player. The public API that uses them is described under "Mod Achievement API".
 
 Both are `kind_` plus 32 random URL-safe characters (24 bytes from `crypto.randomBytes`, 192 bits). The server stores only the SHA-256 hash (`key_hash`, `token_hash`) and a short prefix for keys so the author can tell them apart. SHA-256 is enough because the secrets are long and random, so there is nothing to guess; a slow hash is for human-chosen passwords. The plaintext is returned once, by the request that creates it (with `Cache-Control: no-store`), and can never be shown again. No response contains a hash.
 

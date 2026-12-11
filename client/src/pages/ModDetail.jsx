@@ -69,6 +69,7 @@ function ModView({ id }) {
 
       <h2>Link this mod to your account</h2>
       <LinkTokenPanel mod={mod} onChanged={reloadQuietly} />
+      <p><Link to={`/console?mod=${mod.id}`}>Open the test console for this mod</Link></p>
     </section>
   );
 }

@@ -18,7 +18,7 @@ export default function ChallengeDetail() {
 }
 
 function ChallengeView({ id }) {
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const { data, error, status, reload } = useApiLoad(`/challenges/${id}`);
   const [busy, setBusy] = useState(false); // true while a join or leave request runs
   const [actionError, setActionError] = useState(null);
@@ -87,7 +87,11 @@ function ChallengeView({ id }) {
           {c.completedAt && <p><span className="badge badge-done">Completed on {formatDate(c.completedAt)}</span></p>}
         </>
       )}
-      <p className="muted">Progress updates when you sync a game on the Library or game page.</p>
+      <p className="muted">
+        {user.isDemo
+          ? 'The demo account cannot sync with Steam. Mod achievements unlock through the Test console.'
+          : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
+      </p>
 
       <div className="button-row">
         {c.joined ? (
