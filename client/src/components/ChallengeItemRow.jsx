@@ -1,6 +1,7 @@
 // One achievement inside a challenge: icon, text, the creator's note, rarity, game link and the viewer's status.
 import { Link } from 'react-router-dom';
 import { formatRarity } from '../lib/format.js';
+import StatusIcon from './StatusIcon.jsx';
 
 // `position` is the 1-based place in the challenge's order (the list's own numbers are hidden by the list reset).
 export default function ChallengeItemRow({ item, position }) {
@@ -15,28 +16,34 @@ export default function ChallengeItemRow({ item, position }) {
   const text = description === '' && hidden ? 'Hidden achievement: the description is secret.' : description;
 
   return (
-    <li className="achievement-row">
-      {iconUrl ? (
-        <img
-          className={unlocked ? 'achievement-icon' : 'achievement-icon locked'}
-          src={iconUrl}
-          alt=""
-          width="48"
-          height="48"
-          loading="lazy"
-        />
-      ) : (
-        <span className="achievement-icon achievement-icon-placeholder" />
-      )}
-      <div className="achievement-body">
+    <li className="card achievement-card">
+      <span className={unlocked ? 'icon-tile unlocked' : 'icon-tile'}>
+        {iconUrl ? (
+          <img
+            className={unlocked ? undefined : 'locked'}
+            src={iconUrl}
+            alt=""
+            width="48"
+            height="48"
+            loading="lazy"
+          />
+        ) : (
+          <StatusIcon unlocked={unlocked} />
+        )}
+      </span>
+      <div className="achievement-card-body">
         <h3 className="achievement-name">
-          {position}. {name} {hidden && <span className="badge">Hidden</span>}
+          {position}. {name}
         </h3>
-        {text !== '' && <p className="muted">{text}</p>}
+        {text !== '' && <p className="achievement-text">{text}</p>}
         {note !== '' && <p className="item-note">{note}</p>}
-        <p className="muted">
+        <p className="achievement-meta">
           {formatRarity(globalPct)} ·{' '}
-          {inLibrary && gameAppId !== null ? <Link to={`/games/${gameAppId}`}>{gameName}</Link> : gameName} · {status}
+          {inLibrary && gameAppId !== null ? <Link to={`/games/${gameAppId}`}>{gameName}</Link> : gameName}
+        </p>
+        <p className="pill-list achievement-status">
+          {hidden && <span className="pill">Hidden</span>}
+          <span className={unlocked ? 'pill pill-accent' : 'pill'}>{status}</span>
         </p>
       </div>
     </li>

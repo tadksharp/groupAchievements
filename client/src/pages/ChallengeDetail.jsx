@@ -71,58 +71,64 @@ function ChallengeView({ id }) {
 
   return (
     <section>
-      {backLink}
-      <h1>{c.name}</h1>
       {refreshFailed && <RefreshFailedNotice onRetry={reloadQuietly} />}
-      {c.quote !== '' && <p className="muted">{c.quote}</p>}
-      <p className="muted">
-        by {c.creatorName} · Difficulty {c.difficulty} / 5 · {c.participantCount} joined
-      </p>
-      {(c.tags.length > 0 || !c.isPublic) && (
-        <p className="tag-list">
-          {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
-          {!c.isPublic && <span className="badge">Private</span>}
-        </p>
-      )}
-      {c.isOwner && <Link className="button" to={`/challenges/${c.id}/edit`}>Edit</Link>}
+      <div className="card card-hero challenge-hero">
+        <div className="challenge-hero-main">
+          {backLink}
+          <h1 className="page-title">{c.name}</h1>
+          {c.quote !== '' && <p className="challenge-quote">{c.quote}</p>}
+          <p className="pill-list">
+            <span className="pill">by {c.creatorName}</span>
+            <span className="pill">Difficulty {c.difficulty} / 5</span>
+            <span className="pill">{c.participantCount} joined</span>
+            {c.tags.map((tag) => <span key={tag} className="pill">{tag}</span>)}
+            {!c.isPublic && <span className="pill">Private</span>}
+          </p>
 
-      <h2>Your progress</h2>
-      {c.itemCount === 0 ? (
-        <p className="muted">This challenge has no achievements yet.</p>
-      ) : (
-        <>
-          <ProgressBar percent={percent} label={`${c.name} progress`} />
-          <p className="muted">{c.unlockedCount} / {c.itemCount} achievements ({percent}%)</p>
-          {c.completedAt && <p><span className="badge badge-done">Completed on {formatDate(c.completedAt)}</span></p>}
-        </>
-      )}
+          <div className="button-row">
+            {c.isOwner && <Link className="button" to={`/challenges/${c.id}/edit`}>Edit</Link>}
+            {c.joined ? (
+              <>
+                <span>You joined on {formatDate(c.joinedAt)}</span>
+                <button type="button" className="secondary" disabled={busy} onClick={() => changeMembership(false)}>
+                  {busy ? 'Leaving…' : 'Leave challenge'}
+                </button>
+                {!c.isPublic && !c.isOwner && (
+                  <span className="muted">This challenge is private. If you leave, you will not be able to open it again.</span>
+                )}
+              </>
+            ) : (
+              <button type="button" disabled={busy} onClick={() => changeMembership(true)}>
+                {busy ? 'Joining…' : 'Join challenge'}
+              </button>
+            )}
+            {actionError && <p className="error" role="alert">{actionError}</p>}
+          </div>
+        </div>
+
+        <div className="card-inset challenge-progress">
+          <p className="challenge-progress-label">Your progress</p>
+          {c.itemCount === 0 ? (
+            <p className="muted">This challenge has no achievements yet.</p>
+          ) : (
+            <>
+              <p className="muted">{c.unlockedCount} of {c.itemCount} unlocked</p>
+              <p className="challenge-progress-percent">{percent}%</p>
+              <ProgressBar percent={percent} label={`${c.name} progress`} />
+              {c.completedAt && <p className="challenge-completed"><span className="pill pill-accent">Completed on {formatDate(c.completedAt)}</span></p>}
+            </>
+          )}
+        </div>
+      </div>
+
       <p className="muted">
         {user.isDemo
           ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
           : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
       </p>
 
-      <div className="button-row">
-        {c.joined ? (
-          <>
-            <span>You joined on {formatDate(c.joinedAt)}</span>
-            <button type="button" className="secondary" disabled={busy} onClick={() => changeMembership(false)}>
-              {busy ? 'Leaving…' : 'Leave challenge'}
-            </button>
-            {!c.isPublic && !c.isOwner && (
-              <span className="muted">This challenge is private. If you leave, you will not be able to open it again.</span>
-            )}
-          </>
-        ) : (
-          <button type="button" disabled={busy} onClick={() => changeMembership(true)}>
-            {busy ? 'Joining…' : 'Join challenge'}
-          </button>
-        )}
-        {actionError && <p className="error" role="alert">{actionError}</p>}
-      </div>
-
-      <h2>Achievements</h2>
-      <ol className="achievement-list">
+      <h2 className="section-title">Achievements</h2>
+      <ol className="card-grid">
         {c.items.map((item, index) => <ChallengeItemRow key={item.achievementId} item={item} position={index + 1} />)}
       </ol>
     </section>

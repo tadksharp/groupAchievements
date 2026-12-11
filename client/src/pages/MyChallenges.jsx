@@ -10,10 +10,10 @@ export default function MyChallenges() {
 
   return (
     <section>
-      <h1>My challenges</h1>
-      <Link className="button" to="/challenges/new">New challenge</Link>
+      <h1 className="page-title">My challenges</h1>
+      <p className="challenge-page-action"><Link className="button" to="/challenges/new">New challenge</Link></p>
 
-      <h2>Challenges I made</h2>
+      <h2 className="section-title">Challenges I made</h2>
 
       {mine.error && (
         <>
@@ -26,7 +26,7 @@ export default function MyChallenges() {
         <p className="muted">You have not made any challenges yet.</p>
       )}
       {mine.data !== null && mine.data.challenges.length > 0 && (
-        <ul className="achievement-list challenge-list">
+        <ul className="card-grid">
           {mine.data.challenges.map((c) => (
             <ChallengeCard
               key={c.id}
@@ -38,7 +38,7 @@ export default function MyChallenges() {
         </ul>
       )}
 
-      <h2>Challenges I joined</h2>
+      <h2 className="section-title">Challenges I joined</h2>
       {joined.error && (
         <>
           <p className="error" role="alert">{joined.error}</p>
@@ -53,7 +53,7 @@ export default function MyChallenges() {
       )}
       {joined.data !== null && joined.data.challenges.length === 100 && <p className="muted">{LIST_LIMIT_NOTE}</p>}
       {joined.data !== null && joined.data.challenges.length > 0 && (
-        <ul className="achievement-list challenge-list">
+        <ul className="card-grid">
           {joined.data.challenges.map((c) => (
             <ChallengeCard key={c.id} challenge={c} to={`/challenges/${c.id}`} />
           ))}

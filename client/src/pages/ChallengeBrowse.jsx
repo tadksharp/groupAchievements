@@ -39,8 +39,8 @@ export default function ChallengeBrowse() {
 
   return (
     <section>
-      <h1>Challenges</h1>
-      <div className="filter-bar">
+      <h1 className="page-title">Challenges</h1>
+      <div className="card filter-bar challenge-filters">
         <label className="field">
           Tag
           <select value={tag} onChange={(e) => setFilter('tag', e.target.value)}>
@@ -87,12 +87,12 @@ export default function ChallengeBrowse() {
       )}
       {challenges !== null && challenges.length > 0 && (
         <>
-          <h2>Results</h2>
+          <h2 className="section-title">Results</h2>
           <p className="muted" role="status">
             Showing {challenges.length} {challenges.length === 1 ? 'challenge' : 'challenges'}
             {challenges.length === 100 && `. ${LIST_LIMIT_NOTE}`}
           </p>
-          <ul className="achievement-list challenge-list">
+          <ul className="card-grid challenge-results">
             {challenges.map((c) => <ChallengeCard key={c.id} challenge={c} to={`/challenges/${c.id}`} />)}
           </ul>
         </>

@@ -15,17 +15,19 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
   const percent = showProgress ? completionPercent(c.unlockedCount, c.itemCount) : 0;
 
   return (
-    <li className="challenge-card">
-      <h3 className="challenge-name"><Link to={to}>{c.name}</Link></h3>
+    <li className="card challenge-item">
+      <h3 className="challenge-item-name"><Link to={to}>{c.name}</Link></h3>
       {c.creatorName !== undefined && <p className="muted">by {c.creatorName}</p>}
       {c.quote !== '' && <p className="muted">{c.quote}</p>}
-      <p className="muted">{facts.join(' · ')}</p>
+      <p className="pill-list challenge-item-row">
+        {facts.map((fact) => <span key={fact} className="pill">{fact}</span>)}
+      </p>
       {c.gameNames !== undefined && c.gameNames.length > 0 && (
         <p className="muted">{c.gameNames.join(', ')}</p>
       )}
       {c.tags.length > 0 && (
-        <p className="tag-list">
-          {c.tags.map((tag) => <span key={tag} className="badge">{tag}</span>)}
+        <p className="pill-list challenge-item-row">
+          {c.tags.map((tag) => <span key={tag} className="pill">{tag}</span>)}
         </p>
       )}
       {showProgress && (
@@ -34,7 +36,7 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
           <p className="muted">{c.unlockedCount} / {c.itemCount} ({percent}%)</p>
         </>
       )}
-      {c.completedAt && <p className="tag-list"><span className="badge badge-done">Completed</span></p>}
+      {c.completedAt && <p className="pill-list challenge-item-row"><span className="pill pill-accent">Completed</span></p>}
       {extra && <p className="muted">{extra}</p>}
     </li>
   );
