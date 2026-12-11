@@ -15,7 +15,7 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
   const percent = showProgress ? completionPercent(c.unlockedCount, c.itemCount) : 0;
 
   return (
-    <li className="card challenge-item">
+    <li className="card">
       <h3 className="challenge-item-name"><Link to={to}>{c.name}</Link></h3>
       {c.creatorName !== undefined && <p className="muted">by {c.creatorName}</p>}
       {c.quote !== '' && <p className="muted">{c.quote}</p>}

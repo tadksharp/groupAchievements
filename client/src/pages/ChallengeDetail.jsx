@@ -107,7 +107,7 @@ function ChallengeView({ id }) {
         </div>
 
         <div className="card-inset challenge-progress">
-          <p className="challenge-progress-label">Your progress</p>
+          <h2 className="challenge-progress-label">Your progress</h2>
           {c.itemCount === 0 ? (
             <p className="muted">This challenge has no achievements yet.</p>
           ) : (

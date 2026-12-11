@@ -46,17 +46,16 @@ export default function ChallengeItemList({ items, onChange }) {
       {items.length === 0 ? (
         <p className="muted" tabIndex={-1} data-focus="empty">No achievements yet. Add some below.</p>
       ) : (
-        <ol className="item-list">
+        <ol className="stack-list">
           {items.map((item, index) => (
-            <li key={item.achievementId} className="item-row">
-              {item.iconUrl ? (
-                <img className="achievement-icon" src={item.iconUrl} alt="" width="48" height="48" loading="lazy" />
-              ) : (
-                <span className="achievement-icon achievement-icon-placeholder" />
-              )}
-              <div className="achievement-body">
+            <li key={item.achievementId} className="card item-row">
+              {/* An achievement without an icon (a mod's) leaves the tile empty. */}
+              <span className="icon-tile">
+                {item.iconUrl && <img src={item.iconUrl} alt="" width="48" height="48" loading="lazy" />}
+              </span>
+              <div className="achievement-card-body">
                 <h3 className="achievement-name">{item.name}</h3>
-                <p className="muted">{item.gameName}</p>
+                <p className="achievement-text">{item.gameName}</p>
                 <input
                   type="text"
                   className="note-input"
@@ -68,11 +67,11 @@ export default function ChallengeItemList({ items, onChange }) {
                 />
               </div>
               <div className="item-buttons">
-                <button type="button" className="secondary" disabled={index === 0} data-focus={`${item.achievementId}-up`}
+                <button type="button" className="secondary compact" disabled={index === 0} data-focus={`${item.achievementId}-up`}
                   aria-label={`Move up: ${item.name}`} onClick={() => move(index, -1)}>Move up</button>
-                <button type="button" className="secondary" disabled={index === items.length - 1} data-focus={`${item.achievementId}-down`}
+                <button type="button" className="secondary compact" disabled={index === items.length - 1} data-focus={`${item.achievementId}-down`}
                   aria-label={`Move down: ${item.name}`} onClick={() => move(index, 1)}>Move down</button>
-                <button type="button" className="secondary" data-focus={`${item.achievementId}-remove`}
+                <button type="button" className="secondary compact" data-focus={`${item.achievementId}-remove`}
                   aria-label={`Remove: ${item.name}`} onClick={() => remove(index)}>Remove</button>
               </div>
             </li>

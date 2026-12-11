@@ -43,7 +43,7 @@ function NewChallenge() {
   return (
     <section>
       <Link to="/challenges/mine">← My challenges</Link>
-      <h1>New challenge</h1>
+      <h1 className="page-title">New challenge</h1>
       <form onSubmit={create}>
         {/* A disabled fieldset disables every control inside it, so nothing can be edited while the request runs. */}
         <fieldset disabled={creating} className="plain-fieldset">
@@ -85,16 +85,16 @@ function EditChallenge({ id }) {
   return (
     <section>
       {backLink}
-      <h1>Edit challenge</h1>
+      <h1 className="page-title">Edit challenge</h1>
       <p><Link to={`/challenges/${id}`}>View challenge</Link></p>
       {/* A disabled fieldset disables every control inside it, so edits made during a save cannot be lost. */}
       <fieldset disabled={busy} className="plain-fieldset">
         <ChallengeDetailsForm value={editor.details} onChange={editor.changeDetails} />
 
-        <h2>Achievements</h2>
+        <h2 className="section-title">Achievements</h2>
         <ChallengeItemList items={editor.items} onChange={editor.changeItems} />
 
-        <h2>Add achievements</h2>
+        <h2 className="section-title">Add achievements</h2>
         <AchievementPicker
           selectedIds={selectedIds}
           onAdd={(item) => editor.changeItems([...editor.items, item])}

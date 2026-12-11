@@ -32,7 +32,7 @@ export default function NewMod() {
     return (
       <section>
         {backLink}
-        <h1>Register a mod</h1>
+        <h1 className="page-title">Register a mod</h1>
         {user.isDemo ? (
           <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>
         ) : (
@@ -62,7 +62,7 @@ export default function NewMod() {
   return (
     <section>
       {backLink}
-      <h1>Register a mod</h1>
+      <h1 className="page-title">Register a mod</h1>
       <form onSubmit={create}>
         <fieldset disabled={saving} className="plain-fieldset">
           <div className="form">

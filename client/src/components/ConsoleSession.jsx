@@ -88,7 +88,7 @@ export default function ConsoleSession({ modId, onGone }) {
 
   return (
     <>
-      <h2>2. API key</h2>
+      <h2 className="section-title">2. API key</h2>
       <label className="field">
         API key
         <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
@@ -109,7 +109,7 @@ export default function ConsoleSession({ modId, onGone }) {
         </p>
       )}
 
-      <h2>3. Link token</h2>
+      <h2 className="section-title">3. Link token</h2>
       <label className="field">
         Link token
         <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
@@ -120,7 +120,7 @@ export default function ConsoleSession({ modId, onGone }) {
       </div>
       {problem?.step === 3 && <p className="error" role="alert">{problem.message}</p>}
 
-      <h2>4. Call the API</h2>
+      <h2 className="section-title">4. Call the API</h2>
       <div className="form">
         {achievements.length === 0 ? (
           <p className="muted">This mod has no achievements yet.</p>
@@ -145,7 +145,7 @@ export default function ConsoleSession({ modId, onGone }) {
       {unlockNote === 'new' && <p>Unlocked. Open a challenge that uses this achievement to see your progress change. <Link to="/challenges/mine">My challenges</Link></p>}
       {unlockNote === 'again' && <p>Already unlocked. On the shared demo account an earlier visitor may have done this; add a new achievement on the mod page to try a fresh unlock.</p>}
 
-      <h2>Log</h2>
+      <h2 className="section-title">Log</h2>
       {log.length > 0 && <p className="muted">The curl commands use bash syntax.</p>}
       <ConsoleLog entries={log} onClear={() => { setLog([]); setUnlockNote(null); }} />
     </>

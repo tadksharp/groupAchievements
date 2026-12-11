@@ -19,7 +19,7 @@ export default function ModAchievementRow({
   if (editing && draft !== null) {
     const set = (field) => (e) => setDraft({ ...draft, [field]: e.target.value });
     body = (
-      <form onSubmit={save} className="form">
+      <form onSubmit={save} className="row-form">
         <p><code>{a.apiName}</code> <span className="muted">(the API name cannot be changed)</span></p>
         <fieldset disabled={busy} className="plain-fieldset">
           <label className="field">
@@ -36,29 +36,29 @@ export default function ModAchievementRow({
           </label>
         </fieldset>
         <div className="item-buttons">
-          <button type="submit" disabled={busy || draft.name.trim() === ''}>{busy ? 'Saving…' : 'Save'}</button>
-          <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>
+          <button type="submit" className="compact" disabled={busy || draft.name.trim() === ''}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="secondary compact" disabled={busy} onClick={onCancel}>Cancel</button>
         </div>
       </form>
     );
   } else {
     body = (
       <>
-        <div className="achievement-body">
-          <h4 className="achievement-name">{a.name} {a.hidden && <span className="badge">Hidden</span>}</h4>
-          <p className="muted"><code>{a.apiName}</code></p>
-          {a.description !== '' && <p className="muted">{a.description}</p>}
+        <div className="achievement-card-body">
+          <h4 className="achievement-name">{a.name} {a.hidden && <span className="pill">Hidden</span>}</h4>
+          <p className="achievement-text"><code>{a.apiName}</code></p>
+          {a.description !== '' && <p className="achievement-text">{a.description}</p>}
         </div>
         {deleting ? (
           <div className="item-buttons">
             <span>Delete this achievement and its unlocks?</span>
-            <button type="button" className="danger" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
-            <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>
+            <button type="button" className="danger compact" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+            <button type="button" className="secondary compact" disabled={busy} onClick={onCancel}>Cancel</button>
           </div>
         ) : (
           <div className="item-buttons">
-            <button type="button" className="secondary" disabled={busy} aria-label={`Edit ${a.name}`} onClick={startEdit}>Edit</button>
-            <button type="button" className="secondary" disabled={busy} aria-label={`Delete ${a.name}`} onClick={onAskDelete}>Delete</button>
+            <button type="button" className="secondary compact" disabled={busy} aria-label={`Edit ${a.name}`} onClick={startEdit}>Edit</button>
+            <button type="button" className="secondary compact" disabled={busy} aria-label={`Delete ${a.name}`} onClick={onAskDelete}>Delete</button>
           </div>
         )}
       </>
@@ -66,7 +66,7 @@ export default function ModAchievementRow({
   }
 
   return (
-    <li className="item-row">
+    <li className="card item-row">
       {body}
       {error && <p className="error mod-row-error" role="alert">{error}</p>}
     </li>

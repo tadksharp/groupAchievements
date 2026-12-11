@@ -61,9 +61,9 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
 
   return (
     <div>
-      <h3>Achievements ({mod.achievements.length} of {ACHIEVEMENT_LIMIT})</h3>
+      <h3 className="section-title mod-group-title">Achievements ({mod.achievements.length} of {ACHIEVEMENT_LIMIT})</h3>
       {mod.achievements.length === 0 && <p className="muted">This mod has no achievements yet.</p>}
-      <ul className="item-list">
+      <ul className="stack-list">
         {mod.achievements.map((a) => (
           <ModAchievementRow
             key={a.id}
@@ -81,7 +81,7 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
         ))}
       </ul>
 
-      <h4>Add achievement</h4>
+      <h4 className="section-title mod-group-title">Add achievement</h4>
       <form onSubmit={add}>
         <fieldset disabled={adding || full} className="plain-fieldset">
           <div className="form">

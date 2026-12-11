@@ -1,4 +1,4 @@
-/* The app's one global stylesheet: tokens, base, shared components, then a legacy block replaced page by page. */
+/* The app's one global stylesheet: tokens, base, shared components, then one section per group of pages. */
 
 /* ---- Tokens: every colour in the app comes from here, so a theme change is one edit ---- */
 :root {
@@ -18,6 +18,7 @@
   --pill-text: #c9d6e2;       /* text inside neutral pills */
   --danger: #ff8f8f;          /* error text */
   --danger-surface: #5a2328;  /* danger button background */
+  --danger-hover: #702c32;    /* danger button on hover */
 }
 
 /* ---- Base ---- */
@@ -52,6 +53,7 @@ h1, h2, h3 { line-height: 1.2; }
   padding: 0 24px;
 }
 
+/* Breathing room under the last block of every page (there is no footer). */
 main.container { padding-bottom: 56px; }
 
 /* ---- Header ---- */
@@ -169,7 +171,7 @@ a.button.danger {
 }
 
 button.danger:hover:not(:disabled),
-a.button.danger:hover { background: var(--danger-surface); filter: brightness(1.25); }
+a.button.danger:hover { background: var(--danger-hover); }
 
 /* Smaller buttons for use inside rows and tables. */
 button.compact,
@@ -325,9 +327,26 @@ textarea { padding: 10px 14px; }
 .form textarea,
 .form select { width: 100%; }
 
-.field { display: flex; flex-direction: column; gap: 4px; }
+/* A label wrapping its input: the label text is small and bold, the hint inside it is not. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 640px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+}
 
-.check { display: flex; gap: 8px; align-items: center; }
+.field .muted { font-size: 13px; font-weight: 400; }
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--text-2);
+}
 
 /* A row of labelled filter/sort controls that wraps on narrow screens. */
 .controls {
@@ -599,7 +618,8 @@ textarea { padding: 10px 14px; }
 
 .challenge-progress { flex: 1 1 260px; min-width: 0; padding: 22px 24px; }
 
-.challenge-progress-label { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-2); }
+/* An <h2> for the outline, styled and spaced like the line of text it replaced. */
+.challenge-progress-label { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--text-2); }
 
 .challenge-progress-percent {
   margin: 6px 0 12px;
@@ -673,6 +693,16 @@ textarea { padding: 10px 14px; }
 
 .sync-card .button-row { margin-top: 0; }
 
+/* Fixed height so the progress text appearing does not push the grid down. */
+.sync-status {
+  min-height: 1.5em;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+/* Demo-only "Reset sample data" block on the Library and Test Console pages. */
+.reset-sample { margin: 0.75rem 0; }
+
 /* Page title sits above the first block. */
 .page-title + .card,
 .page-title + .reset-sample { margin-top: 20px; }
@@ -729,131 +759,110 @@ textarea { padding: 10px 14px; }
 
 .game-hero-sync { align-self: flex-start; }
 
-/* Mod group headings are smaller than the section heading above them. */
+/* Sub-headings (mod groups, dashboard parts) are smaller than the section heading above them. */
 .mod-group-title { margin: 24px 0 12px; font-size: 17px; }
 
 /* An action button (the picker's "Add") stays vertically centred in its card. */
 .achievement-card > button { align-self: center; }
 
-/* ---- Legacy page styles: replaced task by task ---- */
-/* Old class names kept as aliases of the pill styles until later tasks rename them. */
-.badge {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--raised);
-  color: var(--pill-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.badge-done { background: var(--accent-surface); color: var(--accent-text); }
-
-.tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.25rem 0 0; }
-
-/* Fixed height so the progress text appearing does not push the grid down. */
-.sync-status {
-  min-height: 1.5em;
-  margin: 0.75rem 0 0;
-  color: var(--muted);
-}
-
-/* Achievement lists: still used by the picker and the mod pages. */
-.achievement-list {
+/* ---- Editor, mods and console ---- */
+/* A single-column list of cards (editor rows, mod achievements, console log). */
+.stack-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 14px;
 }
 
-.achievement-body { flex: 1; min-width: 0; }
-
-.achievement-icon { width: 48px; height: 48px; border-radius: 4px; flex-shrink: 0; }
-
-/* Locked achievements look faded so unlocked ones stand out. */
-.achievement-icon.locked { filter: grayscale(1); opacity: 0.5; }
-
-.achievement-icon-placeholder { display: inline-block; background: var(--bg); }
-
-/* Challenge editor and My challenges. */
-.item-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
+/* One editor row: icon, text and buttons wrap onto new lines when the card is narrow. */
 .item-row {
-  background: var(--surface);
-  border-radius: 16px;
-  padding: 0.75rem 1rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 14px;
   align-items: center;
 }
 
-.note-input { width: 100%; margin-top: 0.25rem; }
+/* flex-basis 240px lets the buttons drop below the text instead of squeezing it. */
+.item-row .achievement-card-body { flex: 1 1 240px; }
 
-.item-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.note-input { width: 100%; margin-top: 8px; }
 
-.picker-results { max-height: 28rem; overflow-y: auto; }
+.item-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-.challenge-card {
-  background: var(--surface);
-  border-radius: 20px;
-  padding: 0.75rem 1rem;
+/* The edit form inside a mod achievement row; the row is already the card. */
+.row-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 
-.challenge-list { margin-top: 1rem; }
+.row-form .plain-fieldset { display: flex; flex-direction: column; gap: 16px; }
 
-.challenge-name { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.row-form .field { max-width: none; }
 
-/* Mods: a shown-once secret (link token, API key) in a framed box. */
-.secret-box {
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: 16px;
-  padding: 0.75rem 1rem;
-  margin: 1rem 0;
-  max-width: 600px;
-}
-
-.secret-box input { width: 100%; font-family: monospace; }
-
-/* Mod Dashboard: an error inside an achievement row takes its own line; the keys table. */
+/* An error inside an achievement row takes its own line. */
 .mod-row-error { flex-basis: 100%; margin: 0; }
 
-.key-table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+/* The picker's result list scrolls inside its own box so a long game does not push the page down. */
+.picker-results {
+  max-height: 28rem;
+  overflow-y: auto;
+  border-radius: 16px;
+}
+
+/* A page title that follows a "← Back" link gets a little room above it. */
+a + .page-title { margin-top: 12px; }
+
+/* A shown-once secret (link token, API key) in a mint-framed card. */
+.secret-box {
+  max-width: 640px;
+  margin: 16px 0;
+  border: 1px solid var(--accent);
+}
+
+.secret-box input {
+  width: 100%;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+/* The keys table scrolls sideways inside its card; min-width stops the columns being crushed on a phone. */
+.table-scroll { overflow-x: auto; margin: 16px 0; }
+
+.key-table { width: 100%; min-width: 640px; border-collapse: collapse; }
+
 .key-table th,
-.key-table td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--raised); vertical-align: middle; }
-.key-table th { color: var(--muted); font-weight: 600; }
+.key-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--raised);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.key-table th { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* The last row needs no divider under it. */
+.key-table tr:last-child td { border-bottom: 0; }
 
 /* Test Console: the request log. <pre> blocks wrap long lines (curl text, JSON) instead of widening the page. */
-.console-log { list-style: none; padding: 0; margin: 1rem 0; }
-.console-entry {
-  background: var(--surface);
-  border-radius: 16px;
-  padding: 0.5rem 1rem;
-  margin-bottom: 0.75rem;
-}
-.console-entry-head { margin: 0.25rem 0; }
+.button-row + .stack-list { margin-top: 16px; }
+
+.console-entry-head { margin: 0 0 10px; }
+
 .console-pre {
-  margin: 0.5rem 0;
-  padding: 0.5rem;
+  margin: 10px 0 0;
+  padding: 14px;
   background: var(--bg);
-  border-radius: 8px;
-  font-size: 0.85rem;
+  border-radius: 12px;
+  color: var(--pill-text);
+  font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* Test Console: the key and token inputs are password-type (so a shoulder-surfer sees dots). */
-input[type="password"] { width: 100%; max-width: 600px; }
-
-/* Demo-only "Reset sample data" block on the Library and Test Console pages. */
-.reset-sample { margin: 0.75rem 0; }
+/* ---- Not found ---- */
+/* The notice, centred with room above and below. */
+.not-found { margin: 72px auto; }

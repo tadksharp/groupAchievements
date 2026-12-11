@@ -4,16 +4,16 @@ import { useApiLoad } from '../lib/useApiLoad.js';
 
 function ModList({ mods }) {
   return (
-    // achievement-list is reused only for its list reset (no bullets or padding); challenge-card does the styling
-    <ul className="achievement-list challenge-list">
+    // Same card look as the challenge cards in Browse.
+    <ul className="card-grid">
       {mods.map((m) => (
-        <li key={m.id} className="challenge-card">
-          <h3 className="challenge-name"><Link to={`/mods/${m.id}`}>{m.name}</Link></h3>
+        <li key={m.id} className="card">
+          <h3 className="challenge-item-name"><Link to={`/mods/${m.id}`}>{m.name}</Link></h3>
           <p className="muted">
             for {m.parentGame.name} · by {m.authorName} · {m.achievementCount} {m.achievementCount === 1 ? 'achievement' : 'achievements'}
           </p>
           {m.description !== '' && <p>{m.description}</p>}
-          {m.linked && <span className="badge">Linked</span>}
+          {m.linked && <p className="pill-list challenge-item-row"><span className="pill">Linked</span></p>}
         </li>
       ))}
     </ul>
@@ -27,8 +27,8 @@ export default function Mods() {
 
   return (
     <section>
-      <h1>Mods</h1>
-      <Link className="button" to="/mods/new">Register a mod</Link>
+      <h1 className="page-title">Mods</h1>
+      <p className="challenge-page-action"><Link className="button" to="/mods/new">Register a mod</Link></p>
 
       {error && (
         <>
@@ -39,9 +39,9 @@ export default function Mods() {
       {!error && data === null && <p role="status">Loading mods…</p>}
       {data !== null && (
         <>
-          <h2>My mods</h2>
+          <h2 className="section-title">My mods</h2>
           {mine.length === 0 ? <p className="muted">You have not registered any mods yet.</p> : <ModList mods={mine} />}
-          <h2>All mods</h2>
+          <h2 className="section-title">All mods</h2>
           {others.length === 0 ? <p className="muted">No other mods yet.</p> : <ModList mods={others} />}
         </>
       )}

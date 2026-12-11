@@ -24,12 +24,12 @@ export default function ConsoleLog({ entries, onClear }) {
         <button type="button" className="secondary" onClick={onClear}>Clear log</button>
         <span className="muted">The newest 20 calls are kept.</span>
       </div>
-      <ul className="console-log">
+      <ul className="stack-list">
         {entries.map((e) => (
-          <li key={e.id} className="console-entry">
+          <li key={e.id} className="card">
             <p className="console-entry-head">
               <span className="muted">{e.time}</span> <strong>{e.method} {e.path}</strong>{' '}
-              <span className={e.status === 200 ? 'badge badge-done' : 'badge'}>{statusLabel(e.status)}</span>
+              <span className={e.status === 200 ? 'pill pill-accent' : 'pill'}>{statusLabel(e.status)}</span>
             </p>
             <pre className="console-pre">{e.curl}</pre>
             <pre className="console-pre">{JSON.stringify(e.body, null, 2)}</pre>

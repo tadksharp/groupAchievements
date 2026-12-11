@@ -20,7 +20,7 @@ export default function SecretBox({ label, value, onDismiss }) {
   }
 
   return (
-    <div className="secret-box">
+    <div className="card secret-box">
       <label className="field">
         {label}
         {/* readOnly (not disabled) so the text can be selected; one click selects all of it */}

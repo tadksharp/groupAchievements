@@ -51,7 +51,7 @@ export default function ModKeys({ mod, onChanged }) {
 
   return (
     <div>
-      <h3>API keys</h3>
+      <h3 className="section-title mod-group-title">API keys</h3>
       <p className="muted">
         A key lets your mod call the unlock API. Anyone holding it can unlock this mod's achievements, so revoke a key that leaks.
       </p>
@@ -59,6 +59,7 @@ export default function ModKeys({ mod, onChanged }) {
       {shown !== null && <SecretBox key={shown.plaintext} label="Your new API key" value={shown.plaintext} onDismiss={() => setShown(null)} />}
 
       {mod.keys.length > 0 && (
+        <div className="card table-scroll">
         <table className="key-table">
           <thead>
             <tr><th>Key</th><th>Label</th><th>Created</th><th>Last used</th><th>Status</th><th><span className="visually-hidden">Actions</span></th></tr>
@@ -75,17 +76,18 @@ export default function ModKeys({ mod, onChanged }) {
                   {k.revokedAt === null && (revokingId === k.id ? (
                     <div className="item-buttons">
                       <span>Revoke this key?</span>
-                      <button type="button" className="danger" disabled={busy} onClick={() => revoke(k.id)}>Yes, revoke</button>
-                      <button type="button" className="secondary" disabled={busy} onClick={() => setRevokingId(null)}>Cancel</button>
+                      <button type="button" className="danger compact" disabled={busy} onClick={() => revoke(k.id)}>Yes, revoke</button>
+                      <button type="button" className="secondary compact" disabled={busy} onClick={() => setRevokingId(null)}>Cancel</button>
                     </div>
                   ) : (
-                    <button type="button" className="secondary" disabled={busy} aria-label={`Revoke key ${k.prefix}`} onClick={() => setRevokingId(k.id)}>Revoke</button>
+                    <button type="button" className="secondary compact" disabled={busy} aria-label={`Revoke key ${k.prefix}`} onClick={() => setRevokingId(k.id)}>Revoke</button>
                   ))}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       <form onSubmit={create}>

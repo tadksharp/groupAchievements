@@ -90,8 +90,8 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
         showRarity={modName === undefined}
         action={
           <>
-            {modName !== undefined && <span className="badge">Mod: {modName}</span>}
-            <button type="button" disabled={added || full} onClick={() => onAdd(add)}>
+            {modName !== undefined && <span className="pill">Mod: {modName}</span>}
+            <button type="button" className="compact" disabled={added || full} onClick={() => onAdd(add)}>
               {added ? 'Added' : 'Add'}
             </button>
           </>
@@ -123,7 +123,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
       {appId !== '' && game === null && !error && <p role="status">Loading achievements…</p>}
       {game !== null && shown.length === 0 && shownMods.length === 0 && <p className="muted">No achievements match.</p>}
       {shown.length + shownMods.length > 0 && (
-        <ul className="achievement-list picker-results">
+        <ul className="card-grid picker-results">
           {/* Steam rows first, then mod rows */}
           {shown.map((a) => renderRow(a))}
           {shownMods.map((a) => renderRow(a, a.modName))}

@@ -37,7 +37,7 @@ function ModView({ id }) {
   return (
     <section>
       {backLink}
-      <h1>{mod.name}</h1>
+      <h1 className="page-title">{mod.name}</h1>
       {refreshFailed && <RefreshFailedNotice onRetry={reloadQuietly} />}
       <p className="muted">for {mod.parentGame.name} · by {mod.authorName}</p>
       {mod.description !== '' && <p>{mod.description}</p>}
@@ -49,18 +49,18 @@ function ModView({ id }) {
 
       {mod.isOwner ? (
         <>
-          <h2>Mod dashboard</h2>
+          <h2 className="section-title">Mod dashboard</h2>
           <ModDetailsForm mod={mod} onChanged={reloadQuietly} />
           <ModAchievementsEditor mod={mod} onChanged={reloadQuietly} />
           <ModKeys mod={mod} onChanged={reloadQuietly} />
         </>
       ) : (
         <>
-          <h2>Achievements</h2>
+          <h2 className="section-title">Achievements</h2>
           {mod.achievements.length === 0 ? (
             <p className="muted">This mod has no achievements yet.</p>
           ) : (
-            <ol className="achievement-list">
+            <ol className="card-grid">
               {mod.achievements.map((a) => (
                 <AchievementRow key={a.id} achievement={{ ...a, iconUrl: null, globalPct: null }} showRarity={false} />
               ))}
@@ -69,7 +69,7 @@ function ModView({ id }) {
         </>
       )}
 
-      <h2>Link this mod to your account</h2>
+      <h2 className="section-title">Link this mod to your account</h2>
       <LinkTokenPanel mod={mod} onChanged={reloadQuietly} />
       <p><Link to={`/console?mod=${mod.id}`}>Open the test console for this mod</Link></p>
     </section>

@@ -12,9 +12,9 @@ export default function TestConsole() {
   const [params, setParams] = useSearchParams();
 
   if (mods.error) {
-    return <section><h1>Mod test console</h1><p className="error" role="alert">{mods.error}</p><button type="button" onClick={mods.reload}>Try again</button></section>;
+    return <section><h1 className="page-title">Mod test console</h1><p className="error" role="alert">{mods.error}</p><button type="button" onClick={mods.reload}>Try again</button></section>;
   }
-  if (mods.data === null) return <section><h1>Mod test console</h1><p role="status">Loading mods…</p></section>;
+  if (mods.data === null) return <section><h1 className="page-title">Mod test console</h1><p role="status">Loading mods…</p></section>;
 
   const list = mods.data.mods;
   // An id that is not in the list (or not a number) leaves "Choose a mod…" selected.
@@ -25,14 +25,14 @@ export default function TestConsole() {
 
   return (
     <section>
-      <h1>Mod test console</h1>
+      <h1 className="page-title">Mod test console</h1>
       <p>This page plays the part of a game mod. It calls the public mod API with an API key and your link token, exactly as a real mod would.</p>
       {/* A reset gives the sample mods new ids, so clear the selection and refresh the list. Quietly: reload() would
           replace the page with "Loading mods…" and unmount this button, and with it the "Sample data reset." message. */}
       <ResetSampleData onDone={() => { choose(''); mods.reloadQuietly(); }} />
       {user.isDemo && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one. Earlier visitors may already have unlocked the sample achievements.</p>}
 
-      <h2>1. Mod</h2>
+      <h2 className="section-title">1. Mod</h2>
       {list.length === 0 ? (
         <p className="muted">There are no mods yet. Register one on the Mods page first.</p>
       ) : (
