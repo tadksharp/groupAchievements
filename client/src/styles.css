@@ -392,6 +392,188 @@ textarea { padding: 10px 14px; }
   .card-hero { padding: 24px; }
 }
 
+/* ---- Landing page ---- */
+/* Hero: text and example card sit side by side and wrap into a stack on narrow screens. */
+.landing-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 48px;
+  padding: 56px 0 72px;
+}
+
+/* The big flex-grow makes the text take the spare room; 440px is when it wraps. */
+.landing-hero-text { flex: 999 1 440px; min-width: 0; }
+
+.landing-title {
+  margin: 0;
+  font-size: 54px; /* landing-only size, larger than any app heading */
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.landing-lead {
+  margin: 20px 0 0;
+  max-width: 50ch;
+  font-size: 19px;
+  color: var(--text-2);
+}
+
+.landing-example { flex: 1 1 380px; min-width: 0; }
+
+/* The soft drop shadow lifts the sample card off the page. */
+.landing-example-card {
+  padding: 26px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.landing-example-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.landing-example-title { font-size: 20px; font-weight: 700; }
+
+.landing-example-card .muted { margin: 6px 0 16px; font-size: 14px; }
+
+.landing-example-progress-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.landing-example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-mini {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.landing-mini-name { flex: 1; overflow-wrap: anywhere; }
+.landing-mini-locked { color: var(--text-2); }
+.landing-mini-game { color: var(--muted); }
+
+/* Every section after the hero is separated by 72px. */
+.landing-section { padding-bottom: 72px; }
+
+.landing-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+
+.landing-features .card { padding: 26px; }
+
+.landing-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-surface);
+}
+
+.landing-card-title { margin: 16px 0 6px; font-size: 18px; font-weight: 700; }
+
+.landing-card-text { margin: 0; font-size: 15px; color: var(--text-2); }
+
+.landing-heading {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.landing-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-steps li { display: flex; gap: 14px; }
+
+.landing-step-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.landing-step-title { margin: 4px 0; font-size: 17px; }
+
+/* Mod-author card: text on the left, curl example on the right, stacked when narrow. */
+.landing-mods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px;
+}
+
+.landing-mods-text { flex: 1 1 320px; min-width: 0; }
+
+.landing-mods-heading { margin: 14px 0 8px; }
+
+/* The curl example. Long lines wrap so the page never scrolls sideways. */
+.landing-code {
+  flex: 1 1 400px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px;
+  background: var(--bg);
+  border-radius: 14px;
+  color: var(--pill-text);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.landing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--raised);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Phones: smaller headline. */
+@media (max-width: 600px) {
+  .landing-title { font-size: 36px; }
+}
+
 /* ---- Legacy page styles: replaced task by task ---- */
 /* Old class names kept as aliases of the pill styles until later tasks rename them. */
 .badge {
