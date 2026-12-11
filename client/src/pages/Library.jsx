@@ -125,7 +125,7 @@ export default function Library() {
       <h1>Library</h1>
 
       {user.isDemo ? (
-        <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>
+        data.games.length === 0 && <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>
       ) : (
         <div className="toolbar">
           {firstRun && (

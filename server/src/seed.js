@@ -1,0 +1,168 @@
+// runSeed(pool): resets the demo account and the fictional sample world, then recreates it (data lives in seedData.js).
+// One transaction, so a failure leaves the database exactly as it was. Safe to run again at any time.
+import { clearStaleCompletions, stampCompletions } from './completions.js';
+import { newSecret } from './secrets.js';
+import {
+  SAMPLE_APP_ID_MIN, SAMPLE_STEAM_IDS, users, games, mods, achievements, unlocks, challenges,
+} from './seedData.js';
+
+// Sample users are the demo user plus the three fixed SteamIDs. $1 = the SteamIDs.
+const IS_SAMPLE_USER = '(u.is_demo OR u.steam_id = ANY($1))';
+
+// Undo everything a previous run created, in an order the foreign keys allow.
+async function reset(client) {
+  // 1. Challenges made by the demo and sample users. Their items, tags and participants go with them (ON DELETE CASCADE).
+  //    This must come before the games are deleted: challenge_items.achievement_id is ON DELETE RESTRICT.
+  await client.query(
+    `DELETE FROM challenges WHERE creator_id IN (SELECT u.id FROM users u WHERE ${IS_SAMPLE_USER})`, [SAMPLE_STEAM_IDS]);
+
+  // 2. Other users' challenges may still hold sample achievements (a real user added one to their own challenge).
+  //    RESTRICT would block deleting the games, so remove just those items first. "Doomed" games are the sample Steam
+  //    games, mods under them (whoever wrote them: they go by cascade) and mods written by the demo or sample users.
+  //    The remaining items keep their positions, which may now have gaps: allowed, positions must be unique, not contiguous.
+  const removed = await client.query(
+    `DELETE FROM challenge_items
+      WHERE achievement_id IN (
+        SELECT a.id FROM achievements a JOIN games g ON g.id = a.game_id
+         WHERE g.steam_appid >= $2
+            OR g.parent_game_id IN (SELECT id FROM games WHERE steam_appid >= $2)
+            OR g.id IN (SELECT m.game_id FROM mods m JOIN users u ON u.id = m.author_id WHERE ${IS_SAMPLE_USER}))
+      RETURNING challenge_id`,
+    [SAMPLE_STEAM_IDS, SAMPLE_APP_ID_MIN]);
+  // Someone who had finished such a challenge may no longer be complete, or the challenge may now be empty.
+  for (const id of new Set(removed.rows.map((r) => r.challenge_id))) await clearStaleCompletions(client, id);
+
+  // 3. Games of mods written by the demo or sample users. Cascades to the mod, its achievements, keys, tokens and unlocks.
+  await client.query(
+    `DELETE FROM games WHERE id IN (
+       SELECT m.game_id FROM mods m JOIN users u ON u.id = m.author_id WHERE ${IS_SAMPLE_USER})`,
+    [SAMPLE_STEAM_IDS]);
+
+  // 4. The sample Steam games (real app ids are far below the sample range). Cascades to their achievements,
+  //    to everyone's user_games and unlocks of them, and to any mod registered on them.
+  await client.query('DELETE FROM games WHERE steam_appid >= $1', [SAMPLE_APP_ID_MIN]);
+
+  // 5. The three sample users, after their challenges and mods are gone. Never the demo user: sessions point at it.
+  await client.query('DELETE FROM users WHERE steam_id = ANY($1)', [SAMPLE_STEAM_IDS]);
+
+  // 6. What the demo user collected (the sample users' rows went with them in step 5). Last, because it needs nothing above.
+  for (const table of ['user_games', 'user_achievements', 'challenge_participants', 'link_tokens']) {
+    await client.query(`DELETE FROM ${table} WHERE user_id IN (SELECT id FROM users WHERE is_demo)`);
+  }
+}
+
+// now() minus a number of days, computed in SQL so the data always looks recent. A null number gives NULL (unknown time).
+const DAYS_AGO = (param) => `now() - make_interval(days => ${param}::int)`;
+
+export async function runSeed(pool) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await reset(client);
+
+    // key -> database id, so the data can refer to rows by key.
+    const ids = { users: new Map(), games: new Map(), achievements: new Map(), challenges: new Map() };
+
+    // The demo user: the same statement as POST /api/auth/demo, so it works whether or not the user exists yet.
+    const demo = await client.query(
+      `INSERT INTO users (display_name, is_demo) VALUES ('Demo Player', true)
+       ON CONFLICT (is_demo) WHERE is_demo
+       DO UPDATE SET display_name = users.display_name
+       RETURNING id`);
+    ids.users.set('demo', demo.rows[0].id);
+    for (const u of users) {
+      const { rows } = await client.query(
+        'INSERT INTO users (steam_id, display_name) VALUES ($1, $2) RETURNING id', [u.steamId, u.name]);
+      ids.users.set(u.key, rows[0].id);
+    }
+
+    // Steam games and who owns them. last_synced_at marks a game as synced, so the Library shows its progress.
+    for (const g of games) {
+      const { rows } = await client.query(
+        `INSERT INTO games (kind, steam_appid, name) VALUES ('steam', $1, $2) RETURNING id`, [g.appId, g.name]);
+      ids.games.set(g.key, { id: rows[0].id, kind: 'steam' });
+      for (const [owner, [playtime, syncedDaysAgo]] of Object.entries(g.owners)) {
+        await client.query(
+          `INSERT INTO user_games (user_id, game_id, playtime_minutes, last_synced_at) VALUES ($1, $2, $3, ${DAYS_AGO('$4')})`,
+          [ids.users.get(owner), rows[0].id, playtime, syncedDaysAgo]);
+      }
+    }
+    // The owned-games list counts as fetched, which is what stops the Library asking for a first sync.
+    await client.query(
+      `UPDATE users SET library_synced_at = ${DAYS_AGO('$2')} WHERE id = ANY($1)`,
+      [[ids.users.get('demo'), ids.users.get('author')], 1]);
+
+    // Mods: a games row of kind 'mod' under the Steam game, a mods row, and API keys. Only hashes are stored;
+    // the plaintext keys are never kept or shown, so nobody can use them (the Test Console makes fresh ones).
+    for (const m of mods) {
+      const game = await client.query(
+        `INSERT INTO games (kind, parent_game_id, name) VALUES ('mod', $1, $2) RETURNING id`,
+        [ids.games.get(m.parent).id, m.name]);
+      ids.games.set(m.key, { id: game.rows[0].id, kind: 'mod' });
+      const mod = await client.query(
+        'INSERT INTO mods (author_id, game_id, description) VALUES ($1, $2, $3) RETURNING id',
+        [ids.users.get(m.author), game.rows[0].id, m.description]);
+      for (const k of m.keys) {
+        const secret = newSecret('modkey');
+        await client.query(
+          `INSERT INTO api_keys (mod_id, key_hash, key_prefix, label, revoked_at) VALUES ($1, $2, $3, $4, ${DAYS_AGO('$5')})`,
+          [mod.rows[0].id, secret.hash, secret.prefix, k.label, k.revokedDaysAgo]);
+      }
+    }
+
+    // Achievements. The source column must match the game's kind (a composite foreign key enforces it).
+    let achievementCount = 0;
+    for (const [gameKey, list] of Object.entries(achievements)) {
+      const game = ids.games.get(gameKey);
+      for (const a of list) {
+        const { rows } = await client.query(
+          `INSERT INTO achievements (game_id, source, api_name, name, description, hidden, global_pct)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+          [game.id, game.kind, a.apiName, a.name, a.description, a.hidden, a.pct]);
+        ids.achievements.set(`${gameKey}:${a.apiName}`, rows[0].id);
+        achievementCount += 1;
+      }
+    }
+
+    for (const u of unlocks) {
+      await client.query(
+        `INSERT INTO user_achievements (user_id, achievement_id, unlocked_at) VALUES ($1, $2, ${DAYS_AGO('$3')})`,
+        [ids.users.get(u.user), ids.achievements.get(u.achievement), u.daysAgo]);
+    }
+
+    // Challenges with their items (positions start at 0), tags and participants.
+    for (const c of challenges) {
+      const { rows } = await client.query(
+        `INSERT INTO challenges (creator_id, name, quote, difficulty, is_public, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, ${DAYS_AGO('$6')}, ${DAYS_AGO('$6')}) RETURNING id`,
+        [ids.users.get(c.creator), c.name, c.quote, c.difficulty, c.isPublic, c.daysAgo]);
+      const id = rows[0].id;
+      ids.challenges.set(c.key, id);
+      for (const [position, item] of c.items.entries()) {
+        await client.query(
+          'INSERT INTO challenge_items (challenge_id, achievement_id, position, note) VALUES ($1, $2, $3, $4)',
+          [id, ids.achievements.get(item.achievement), position, item.note ?? '']);
+      }
+      for (const tag of c.tags) {
+        await client.query('INSERT INTO challenge_tags (challenge_id, tag) VALUES ($1, $2)', [id, tag]);
+      }
+      for (const j of c.joins) {
+        await client.query(
+          `INSERT INTO challenge_participants (challenge_id, user_id, joined_at) VALUES ($1, $2, ${DAYS_AGO('$3')})`,
+          [id, ids.users.get(j.user), j.daysAgo]);
+      }
+    }
+
+    // completed_at is never written by hand: the same statement the app uses decides who has finished what.
+    await stampCompletions(client, {});
+
+    await client.query('COMMIT');
+    return { games: games.length, achievements: achievementCount, challenges: challenges.length, mods: mods.length };
+  } catch (err) {
+    // If the connection already dropped, ROLLBACK fails too; that must not hide the original error.
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}

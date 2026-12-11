@@ -13,8 +13,9 @@ A web app where players sync their Steam achievements and build shareable challe
 2. Copy `.env.example` to `.env` and fill in the values.
 3. Create two databases: `groupachievements` (dev) and `groupachievements_test` (tests).
 4. `npm run migrate`
-5. In two terminals, run `npm run server-dev` and `npm run client-dev`.
-6. Open http://localhost:5173
+5. `npm run seed` (optional, loads the sample data for the demo account; see Sample data)
+6. In two terminals, run `npm run server-dev` and `npm run client-dev`.
+7. Open http://localhost:5173
 
 ## Scripts
 
@@ -23,7 +24,7 @@ A web app where players sync their Steam achievements and build shareable challe
 | `npm run client-dev` | Vite dev server for the React app (port 5173, proxies `/api` to the server) |
 | `npm run server-dev` | Express API with auto-restart (port 3000) |
 | `npm run migrate` | Applies new SQL files from `server/migrations/` |
-| `npm run seed` | Loads demo data (arrives in build step 6) |
+| `npm run seed` | Resets and refills the demo account's sample data (safe to run again) |
 | `npm test` | Runs the server tests against the test database, then the client logic tests (sorting, filtering and formatting; no database needed) |
 | `npm run build` | Builds the client into `client/dist/` |
 
@@ -37,10 +38,16 @@ A web app where players sync their Steam achievements and build shareable challe
 | `SESSION_SECRET` | Long random string for session security |
 | `APP_URL` | Public URL of the site, e.g. `http://localhost:5173` |
 
+## Sample data
+
+`npm run seed` fills the demo account with a fictional sample world so every feature can be tried without a Steam library. Everything is made up: four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit", Steam app ids 2000000001 to 2000000004), three sample users with SteamIDs starting with zeros (Sample Author, Sample Player, Sample Rival), two mods (one owned by the demo user, with an active and a revoked API key; no link tokens, so nothing secret is seeded) and seven challenges. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. The challenge "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` achievement through `POST /api/v1/unlock` and it completes.
+
+The seed is re-runnable and resets the demo account: it deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins and link tokens, then recreates them in one transaction. Real users keep their accounts, games and challenges; only challenge items that point at a deleted sample achievement are removed. Dates are computed from the current time, so the data always looks recent. Run it only against a database you mean to fill.
+
 ## Signing in
 
 - **Steam**: the "Sign in with Steam" link goes to `/api/auth/steam`, which sends the browser to Steam's OpenID 2.0 page. Steam sends it back to `/api/auth/steam/return`; the server checks the response with Steam (`check_authentication`), creates a session, and redirects to `/library`. On failure you land on `/?error=steam_login_failed`.
-- **Demo**: "Try the demo account" calls `POST /api/auth/demo` and signs in as "Demo Player" without Steam. That user is created on the first demo login (seed data arrives in build step 6).
+- **Demo**: "Try the demo account" calls `POST /api/auth/demo` and signs in as "Demo Player" without Steam. That user is created on the first demo login, and `npm run seed` fills it with sample data (see Sample data).
 - The session is an httpOnly cookie holding a random id; the client asks `GET /api/me` on page load to learn who is signed in. "Sign out" calls `POST /api/auth/logout`.
 
 **Security notes**: sessions live in Postgres and only an HMAC of the cookie value is stored. The cookie is httpOnly and SameSite=Lax (Secure when `APP_URL` is https). Steam assertions are verified with `check_authentication`. A short-lived `steam_state` cookie ties the Steam return to the browser that started the login, so a captured return URL cannot sign someone else in.
@@ -98,7 +105,7 @@ A private profile does not crash anything: the sync answers 200 with `isPrivate:
 
 The Library page (`/library`) lists every owned game as a card: icon, playtime, and an achievement progress bar (`12 / 51 (24%)`), or "Not synced yet" / "No achievements". A filter box searches by name and a menu sorts by name, most played, or highest/lowest completion.
 
-Steam users get two buttons. **Sync library** fetches the owned-games list. **Sync achievements** syncs every played game one request at a time (never-synced games first), shows "Syncing 3 of 41: Portal 2", and has a **Stop** button; each card also has its own **Sync** button. If Steam hides the games list or achievements because the profile is private, the page says to set Game details to Public in Steam privacy settings. The demo account sees a note instead of the buttons until seed data exists.
+Steam users get two buttons. **Sync library** fetches the owned-games list. **Sync achievements** syncs every played game one request at a time (never-synced games first), shows "Syncing 3 of 41: Portal 2", and has a **Stop** button; each card also has its own **Sync** button. If Steam hides the games list or achievements because the profile is private, the page says to set Game details to Public in Steam privacy settings. The demo account never sees the sync buttons; with the sample data loaded it sees the normal Library, and without it a note that the sample data has not been loaded yet.
 
 ### Game Detail view
 
@@ -140,7 +147,7 @@ Every signed-in user can read every mod (players need that to link one); only th
 
 ### Mod pages
 
-**Mods** (`/mods`, in the header nav) lists the mods you registered under "My mods" and everyone else's under "All mods": name (a link), parent game, author, achievement count, description and a "Linked" badge when you have an active link token. **Register a mod** (`/mods/new`) takes a name, a description and a game from your library (sync your library first; the demo account has no library yet). The **mod page** (`/mods/:id`) shows the description, a note when you do not own the parent game, the mod's achievements (hidden ones keep their description secret), and the link token panel.
+**Mods** (`/mods`, in the header nav) lists the mods you registered under "My mods" and everyone else's under "All mods": name (a link), parent game, author, achievement count, description and a "Linked" badge when you have an active link token. **Register a mod** (`/mods/new`) takes a name, a description and a game from your library (sync your library first; the demo account uses the sample games from `npm run seed`). The **mod page** (`/mods/:id`) shows the description, a note when you do not own the parent game, the mod's achievements (hidden ones keep their description secret), and the link token panel.
 
 To link a mod as a player: open the mod page, press **Generate link token**, press **Copy** and paste the token into the mod's settings. The token is shown once, until you press **Done**; **Generate a new one** replaces it (the old one stops working) and **Revoke** disables it. After a change the page refreshes quietly in the background, so the token you are looking at stays on screen; if that background refresh fails, what is on screen is kept.
 
