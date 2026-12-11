@@ -136,6 +136,12 @@ A mod is a row in `mods` plus its own row in `games` (`kind = 'mod'`, `parent_ga
 
 Every signed-in user can read every mod (players need that to link one); only the author can change or delete it (403 otherwise, and an achievement id of a different mod answers 404). Limits: 10 mods per author, 100 achievements per mod, and an achievement's `apiName` (letters, numbers, `_`, `.`, `-`, up to 64) is unique within its mod and cannot change. A mod or achievement that a challenge uses cannot be deleted: the API answers 409 with the number of challenges. A hidden achievement's description is shown only to the author and to players who unlocked it; everyone else gets an empty string. The Game Detail page lists a game's mod achievements in a "Mod achievements" section grouped by mod, and the challenge editor's picker shows them after the Steam ones with a "Mod: name" badge, so a challenge can mix Steam and mod achievements. Known limit: a game whose only achievements are mod achievements does not appear in the picker's game list (it lists games with synced Steam achievements).
 
+### Mod pages
+
+**Mods** (`/mods`, in the header nav) lists the mods you registered under "My mods" and everyone else's under "All mods": name (a link), parent game, author, achievement count, description and a "Linked" badge when you have an active link token. **Register a mod** (`/mods/new`) takes a name, a description and a game from your library (sync your library first; the demo account has no library yet). The **mod page** (`/mods/:id`) shows the description, a note when you do not own the parent game, the mod's achievements (hidden ones keep their description secret), and the link token panel.
+
+To link a mod as a player: open the mod page, press **Generate link token**, press **Copy** and paste the token into the mod's settings. The token is shown once, until you press **Done**; **Generate a new one** replaces it (the old one stops working) and **Revoke** disables it. After a change the page refreshes quietly in the background, so the token you are looking at stays on screen.
+
 ### Keys and link tokens
 
 A mod API key (`modkey_...`) lets the mod's own code prove which mod it is; a player link token (`link_...`) lets that mod's code name one player. The public API that uses them (`/api/v1/unlock` and `/api/v1/status`) arrives in the next build step; this step only creates and revokes them.

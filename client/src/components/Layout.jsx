@@ -29,6 +29,7 @@ export default function Layout() {
                 <NavLink to="/library">Library</NavLink>
                 <NavLink to="/challenges" end>Challenges</NavLink>
                 <NavLink to="/challenges/mine">My challenges</NavLink>
+                <NavLink to="/mods">Mods</NavLink>
               </nav>
               <span className="user-name">{user.displayName}</span>
               {user.isDemo && <span className="badge">Demo</span>}

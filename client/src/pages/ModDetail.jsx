@@ -1,0 +1,62 @@
+// Mod page (/mods/:id): the mod, its achievements and the player's link token. The author's tools are added in ModView.
+import { Link, useParams } from 'react-router-dom';
+import AchievementRow from '../components/AchievementRow.jsx';
+import LinkTokenPanel from '../components/LinkTokenPanel.jsx';
+import { isChallengeId } from '../lib/loadState.js';
+import { useApiLoad } from '../lib/useApiLoad.js';
+import NotFound from './NotFound.jsx';
+
+// The key gives each mod fresh state (such as a shown link token) when the id in the URL changes.
+export default function ModDetail() {
+  const { id } = useParams();
+  // isChallengeId is just a positive-integer check; "new" or "abc" matches :id but is not a mod, so never call the API.
+  return isChallengeId(id) ? <ModView key={id} id={id} /> : <NotFound />;
+}
+
+function ModView({ id }) {
+  const { data, error, status, reload, reloadQuietly } = useApiLoad(`/mods/${id}`);
+  const backLink = <Link to="/mods">← Mods</Link>;
+
+  if (error) {
+    const missing = status === 404 || status === 400;
+    return (
+      <section>
+        {backLink}
+        <p className="error" role="alert">{error}</p>
+        {!missing && <button type="button" onClick={reload}>Try again</button>}
+      </section>
+    );
+  }
+  if (data === null) return <section>{backLink}<p>Loading mod…</p></section>;
+
+  const { mod } = data;
+  return (
+    <section>
+      {backLink}
+      <h1>{mod.name}</h1>
+      <p className="muted">for {mod.parentGame.name} · by {mod.authorName}</p>
+      {mod.description !== '' && <p>{mod.description}</p>}
+      {!mod.parentInLibrary && (
+        <p className="muted">
+          You do not own {mod.parentGame.name}, so these achievements show as 'Not in your library' in challenges.
+        </p>
+      )}
+
+      {/* The author's dashboard (edit details, manage achievements and keys) goes here when mod.isOwner. */}
+
+      <h2>Achievements</h2>
+      {mod.achievements.length === 0 ? (
+        <p className="muted">This mod has no achievements yet.</p>
+      ) : (
+        <ol className="achievement-list">
+          {mod.achievements.map((a) => (
+            <AchievementRow key={a.id} achievement={{ ...a, iconUrl: null, globalPct: null }} />
+          ))}
+        </ol>
+      )}
+
+      <h2>Link this mod to your account</h2>
+      <LinkTokenPanel mod={mod} onChanged={reloadQuietly} />
+    </section>
+  );
+}
