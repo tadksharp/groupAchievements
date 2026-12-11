@@ -38,7 +38,7 @@ router.delete('/mods/:id/keys/:keyId', requireUser, async (req, res) => {
   if (keyId === null) return res.status(400).json({ error: 'Invalid key id' });
   const mod = await ownedMod(req, res);
   if (!mod) return;
-  const { rows } = await query(REVOKE_KEY_SQL, [keyId, mod.id]);
+  const { rows } = await query(REVOKE_KEY_SQL, [keyId, mod.id, req.user.id]);
   if (rows.length === 0) return res.status(404).json({ error: 'Key not found' });
   res.json({ key: toKey(rows[0]) });
 });

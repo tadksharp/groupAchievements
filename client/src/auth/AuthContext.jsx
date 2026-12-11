@@ -22,11 +22,13 @@ export function AuthProvider({ children }) {
   async function loginDemo() {
     const data = await api('/auth/demo', { method: 'POST' });
     setUser(data.user);
+    setError(null); // a stale "could not reach the server" must not hide the page
   }
 
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
     setUser(null);
+    setError(null); // same: otherwise an old error would replace the landing page after sign-out
   }
 
   // Re-ask the server who we are. A page calls this when an API answer is 401 (session expired):

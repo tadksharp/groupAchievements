@@ -47,6 +47,8 @@ export default function ConsoleSession({ modId, onGone }) {
       await work();
     } catch (err) {
       if (err.status === 401) refresh();
+      // 404: the mod is gone (someone reset the sample data); reload() shows the "no longer exists" branch above.
+      else if (err.status === 404) reload();
       else setProblem({ message: err.message, status: err.status, step });
     }
     setBusy(false);

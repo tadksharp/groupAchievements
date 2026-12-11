@@ -58,6 +58,7 @@ export default function Layout() {
         {/* The first /api/me failed, so we do not know whether anyone is signed in: say so instead of a wrong page. */}
         {!loading && !user && error ? (
           <section>
+            <h1>Something went wrong</h1>
             <p className="error" role="alert">Could not reach the server.</p>
             <button type="button" onClick={retry} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</button>
           </section>

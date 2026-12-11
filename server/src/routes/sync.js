@@ -36,12 +36,14 @@ export const GAME_COOLDOWN_SECONDS = 30;
 function tooSoon(res, wait) {
   if (!(wait > 0)) return false;
   res.set('Retry-After', String(wait));
-  res.status(429).json({ error: `Synced a moment ago. Try again in ${wait} seconds.` });
+  res.status(429).json({ error: `Synced a moment ago. Try again in ${wait} ${wait === 1 ? 'second' : 'seconds'}.` });
   return true;
 }
 
 // The database's clock decides, not Node's. A NULL timestamp (never synced) gives a NULL wait, so it is never blocked.
-// Only a sync that succeeded writes the timestamp, so a failed attempt can be retried at once.
+// A sync that fails (Steam error) writes no timestamp, so it can be retried at once. A private profile is not a failure:
+// that sync does stamp library_synced_at, so it starts the 60-second cooldown too (this avoids hammering Steam).
+// The check is check-then-act: two simultaneous requests can both pass, so this is a courtesy limit, not a lock.
 router.post('/sync', requireUser, rejectDemo, async (req, res) => {
   const { rows } = await query(
     'SELECT ceil(extract(epoch FROM library_synced_at + make_interval(secs => $2) - now()))::int AS wait FROM users WHERE id = $1',

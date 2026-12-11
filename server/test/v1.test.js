@@ -337,3 +337,11 @@ test('a body that is not JSON or is too large is an error that is not cached eit
   assert.equal(big.status, 413);
   assert.equal(big.headers.get('cache-control'), 'no-store');
 });
+
+test('the no-store header is only for /api/v1: a broken JSON body elsewhere does not carry it', async () => {
+  const { cookie } = await createSteamUserSession('76561198000000009', 'Eve');
+  const res = await fetch(`${server.url}/api/challenges`, {
+    method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: '{oops' });
+  assert.equal(res.status, 400);
+  assert.equal(res.headers.get('cache-control'), null);
+});

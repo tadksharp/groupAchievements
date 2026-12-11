@@ -13,8 +13,8 @@ export default function ChallengeDetailsForm({ value, onChange }) {
       </label>
       <label className="field">
         Quote
-        <textarea value={value.quote} onChange={set('quote')} maxLength={280} rows={3} aria-describedby="quote-count" />
-        <span className="muted" id="quote-count">{value.quote.length} / 280</span>
+        <textarea value={value.quote} onChange={set('quote')} maxLength={280} rows={3} />
+        <span className="muted">{value.quote.length} / 280</span>
       </label>
       <label className="field">
         Difficulty
@@ -26,8 +26,8 @@ export default function ChallengeDetailsForm({ value, onChange }) {
       </label>
       <label className="field">
         Tags
-        <input type="text" value={value.tagsText} onChange={set('tagsText')} aria-describedby="tags-hint" />
-        <span className="muted" id="tags-hint">Up to 10, letters, numbers and hyphens, e.g. soulslike, no-hit</span>
+        <input type="text" value={value.tagsText} onChange={set('tagsText')} />
+        <span className="muted">Up to 10, letters, numbers and hyphens, e.g. soulslike, no-hit</span>
       </label>
       <label className="check">
         <input

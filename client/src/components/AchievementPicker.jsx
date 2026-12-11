@@ -105,11 +105,11 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
       <div className="controls">
         <label>
           Game
-          <select value={appId} onChange={choose} aria-describedby="picker-game-hint">
+          <select value={appId} onChange={choose}>
             <option value="">Choose a game…</option>
             {games.map((g) => <option key={g.appId} value={g.appId}>{g.name}</option>)}
           </select>
-          <span className="muted" id="picker-game-hint">Only games with synced achievements appear here.</span>
+          <span className="muted">Only games with synced achievements appear here.</span>
         </label>
         {game !== null && (
           <label>

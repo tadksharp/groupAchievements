@@ -106,7 +106,8 @@ export async function toChallenge(row, viewerId) {
 
 // Lock the challenge row so two saves of the same challenge run one after the other.
 // Without this, both could delete the old list and then both insert, and the second would hit the unique constraint.
-export const LOCK_SQL = 'SELECT id FROM challenges WHERE id = $1 FOR UPDATE';
+// creator_id repeats the ownership rule; no row back means the challenge is gone (or not the caller's).
+export const LOCK_SQL = 'SELECT id FROM challenges WHERE id = $1 AND creator_id = $2 FOR UPDATE';
 
 // Which of the requested achievements may this user use? Only those from a game in their library.
 export const ALLOWED_SQL = `

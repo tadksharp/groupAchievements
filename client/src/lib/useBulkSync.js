@@ -69,6 +69,13 @@ export default function useBulkSync({ onGameSynced, onUnauthorized }) {
           fatal = err.message;
           break;
         }
+        // 429 is our own per-game cooldown: the game was synced seconds ago (for example by an earlier Sync press),
+        // so it is up to date. Count it as synced and keep the failure streak at zero.
+        if (err.status === 429) {
+          synced++;
+          streak = 0;
+          continue;
+        }
         // 503 means Steam is not set up or is rate limiting: more requests would just fail too.
         if (err.status === 503) {
           fatal = err.message;

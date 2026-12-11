@@ -11,10 +11,12 @@ const router = Router();
 router.post('/demo/reset', requireUser, async (req, res) => {
   if (!req.user.isDemo) return res.status(403).json({ error: 'Only the demo account can reset the sample data' });
 
-  // One transaction does the check and the seed. The advisory lock (the same one runSeed takes) makes a second
-  // caller wait here until the first has committed, so it then sees the new timestamp and is refused: no race.
+  // One transaction does the check and the seed under the advisory lock (the same one runSeed takes).
+  // "try": a caller that cannot get the lock is refused at once (a reset is running right now) instead of
+  // waiting, so a burst of resets cannot each hold one of the pool's connections for the length of the seed.
   const wait = await inTransaction(async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock($1)', [SEED_LOCK_ID]);
+    const { rows: [lock] } = await client.query('SELECT pg_try_advisory_xact_lock($1) AS got', [SEED_LOCK_ID]);
+    if (!lock.got) return RESET_COOLDOWN_SECONDS;
     // The seed stamps the demo user's library_synced_at with now(); that is the time of the last reset.
     // clock_timestamp() is the real time (now() would be this transaction's start, before the lock wait).
     const { rows } = await client.query(

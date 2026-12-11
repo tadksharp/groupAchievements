@@ -87,8 +87,8 @@ export default function ModAchievementsEditor({ mod, onChanged }) {
           <div className="form">
             <label className="field">
               API name
-              <input type="text" value={form.apiName} onChange={set('apiName')} maxLength={64} required aria-describedby="api-name-hint" />
-              <span className="muted" id="api-name-hint">The id your mod sends, for example boss_rush_complete. It cannot be changed later.</span>
+              <input type="text" value={form.apiName} onChange={set('apiName')} maxLength={64} required />
+              <span className="muted">The id your mod sends, for example boss_rush_complete. It cannot be changed later.</span>
             </label>
             <label className="field">
               Name

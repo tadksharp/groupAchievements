@@ -27,8 +27,9 @@ export default function TestConsole() {
     <section>
       <h1>Mod test console</h1>
       <p>This page plays the part of a game mod. It calls the public mod API with an API key and your link token, exactly as a real mod would.</p>
-      {/* A reset gives the sample mods new ids, so clear the selection and reload the list. */}
-      <ResetSampleData onDone={() => { choose(''); mods.reload(); }} />
+      {/* A reset gives the sample mods new ids, so clear the selection and refresh the list. Quietly: reload() would
+          replace the page with "Loading mods…" and unmount this button, and with it the "Sample data reset." message. */}
+      <ResetSampleData onDone={() => { choose(''); mods.reloadQuietly(); }} />
       {user.isDemo && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one. Earlier visitors may already have unlocked the sample achievements.</p>}
 
       <h2>1. Mod</h2>

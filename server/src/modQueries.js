@@ -120,10 +120,12 @@ export const COUNT_ACTIVE_KEYS_SQL = 'SELECT count(*)::int AS n FROM api_keys WH
 export const INSERT_KEY_SQL = `
 INSERT INTO api_keys (mod_id, key_hash, key_prefix, label) VALUES ($1, $2, $3, $4)
 RETURNING id, key_prefix, label, created_at, last_used_at, revoked_at`;
-// COALESCE keeps the first revocation time on a repeat call; mod_id makes a key of another mod match nothing.
+// COALESCE keeps the first revocation time on a repeat call; mod_id makes a key of another mod match nothing,
+// and the sub-select on author_id ($3) repeats the ownership rule so only the mod's author can revoke.
 export const REVOKE_KEY_SQL = `
 UPDATE api_keys SET revoked_at = COALESCE(revoked_at, now())
  WHERE id = $1 AND mod_id = $2
+   AND EXISTS (SELECT 1 FROM mods m WHERE m.id = api_keys.mod_id AND m.author_id = $3)
 RETURNING id, key_prefix, label, created_at, last_used_at, revoked_at`;
 
 export const toKey = (r) => ({

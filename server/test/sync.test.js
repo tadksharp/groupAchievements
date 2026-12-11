@@ -131,6 +131,15 @@ test('a private library answers isPrivate and keeps existing games', async () =>
   assert.notEqual(user.library_synced_at, null);
 });
 
+test('a private library sync starts the cooldown: an immediate second sync is 429', async () => {
+  const cookie = await signInSteamUser();
+  steamWith({ GetOwnedGames: { body: privateOwnedGamesBody } });
+  const first = await postNow('/api/sync', cookie);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { isPrivate: true, gameCount: 0 });
+  assert.equal((await postNow('/api/sync', cookie)).status, 429);
+});
+
 async function syncLibraryAndGame(cookie) {
   await post('/api/sync', cookie);
   return post('/api/sync/620', cookie);

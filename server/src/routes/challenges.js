@@ -123,7 +123,7 @@ router.put('/challenges/:id/items', requireUser, async (req, res) => {
   try {
     // The whole list is replaced in one transaction: it is saved completely or not at all.
     await inTransaction(async (client) => {
-      const locked = await client.query(LOCK_SQL, [id]);
+      const locked = await client.query(LOCK_SQL, [id, req.user.id]);
       // The challenge may have been deleted by another request since the ownership check.
       if (locked.rowCount === 0) throw new SaveRefused(404, 'Challenge not found');
       const allowed = await client.query(ALLOWED_SQL, [req.user.id, achievementIds]);
