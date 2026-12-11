@@ -84,6 +84,8 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `POST /api/link-tokens` | Signed in: body `{ modId }`; creates a link token for any mod and revokes your previous one for that mod; answers 201 `{ linkToken, plaintext }`; 400 for a bad `modId`, 404 for an unknown mod |
 | `GET /api/link-tokens` | Signed in: your active link tokens as `{ linkTokens }` (id, modId, modName, createdAt), newest first |
 | `DELETE /api/link-tokens/:id` | Signed in: revokes one of your own tokens; answers `{ ok: true }` (also when already revoked); 404 if it is not yours |
+| `POST /api/v1/unlock` | Mod API (no session): headers `Authorization: Bearer <key>` and `X-Link-Token`; body `{ "achievement": "<apiName>" }`; unlocks one of the mod's achievements for the linked player; answers 200 `{ achievement, newlyUnlocked, unlockedAt }`; 400, 401, 404, 429 (see "Mod Achievement API") |
+| `GET /api/v1/status` | Mod API (no session): same headers; answers 200 `{ mod, player, achievements }` with the player's unlocked state for every achievement of the mod; 401, 429 |
 
 ### Steam sync
 
@@ -161,6 +163,31 @@ Both are `kind_` plus 32 random URL-safe characters (24 bytes from `crypto.rando
 
 Revoking sets `revoked_at` (the row stays; a second revoke keeps the first time). A mod has at most 5 active keys, and only its author sees or manages them. A player has one active link token per mod: creating a new one revokes the old one in the same transaction. Creating a key, a link token or a mod achievement first takes a row lock on the mod (`SELECT ... FOR UPDATE`), so simultaneous requests run one after the other: there is exactly one active token per player and mod, and the 5-key and 100-achievement limits hold even for simultaneous requests. Revoked rows are kept. (The 10-mods-per-author limit has no lock: simultaneous requests can exceed it, which is harmless.)
 
+### Mod Achievement API
+
+For mod authors. Two endpoints let a mod report unlocks for a player. They do not use the website session; each request carries two secrets in headers: `Authorization: Bearer modkey_...` (an API key from the Mod Dashboard) and `X-Link-Token: link_...` (the player's link token for this mod). The key says which mod is calling, the token says which player. A token issued for another mod is refused.
+
+| Call | Success | Errors |
+|---|---|---|
+| `POST /api/v1/unlock` with body `{ "achievement": "<apiName>" }` | 200 `{ "achievement": { "apiName", "name" }, "newlyUnlocked": true or false, "unlockedAt" }` | 400 `Send { "achievement": "<API name>" }` (body is not an object, or `achievement` is not a string of 1-64 characters); 401 `Missing or invalid API key`; 401 `Missing or invalid link token`; 404 `This mod has no achievement with that API name`; 429 |
+| `GET /api/v1/status` | 200 `{ "mod": { "id", "name" }, "player": { "displayName" }, "achievements": [{ "apiName", "name", "unlocked", "unlockedAt" }] }` in creation order | 401 (both messages as above); 429 |
+
+- **Keys and tokens.** A missing, malformed, unknown or revoked key is the same 401, and so is a missing, malformed, unknown, revoked or other-mod token. A key can only unlock achievements of its own mod: a Steam achievement's name or another mod's name answers 404. Descriptions are never returned.
+- **Rate limit.** 60 requests per minute per API key (fixed window). Every request that presents a valid key counts, even if it then fails. Over the limit the answer is 429 `Too many requests. Try again in N seconds.` with a `Retry-After: N` header. The count is kept in the `api_rate_limits` table, so it holds across serverless instances.
+- **Idempotent.** Unlocking again changes nothing: the answer is 200 with `newlyUnlocked: false` and the original `unlockedAt`. Two simultaneous unlocks leave one row. A new unlock also completes any challenge the player has now finished. The player does not need to own the parent game.
+
+```
+curl -X POST https://YOUR-APP.vercel.app/api/v1/unlock \
+  -H "Authorization: Bearer modkey_YOUR_KEY" \
+  -H "X-Link-Token: link_YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"achievement":"FIRST_JUMP"}'
+
+curl https://YOUR-APP.vercel.app/api/v1/status \
+  -H "Authorization: Bearer modkey_YOUR_KEY" \
+  -H "X-Link-Token: link_YOUR_TOKEN"
+```
+
 ### Progress and completion
 
 Progress is never stored: it is computed on every read by joining a challenge's items with your own unlocks (`unlockedCount` of `itemCount`). Only the moment of completion is stored, in `challenge_participants.completed_at`. It is stamped by one SQL statement (`server/src/completions.js`) that runs after a game sync (once the unlocks are saved), after you join, and after the creator saves a new item list. A challenge is complete when it has at least one item and you have unlocked every item; an empty challenge is never complete, and an already stamped time is never overwritten. When the creator saves a new item list, `completed_at` is cleared only for participants who are no longer complete (`clearStaleCompletions`, in the same file) and stamped for those who now are; a participant who still has everything keeps their original completion time, so a note-only save changes nothing. Anyone can see and join a public challenge; a private one is visible to its creator and to people who joined it before it was made private. Joining does not require owning the games.
@@ -169,7 +196,7 @@ Progress is never stored: it is computed on every read by joining a challenge's 
 
 ## Schema
 
-Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_integrity_and_sync_columns.sql`.
+Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_integrity_and_sync_columns.sql`; `003_api_rate_limits.sql` adds the rate-limit table.
 
 - `users`: Steam accounts and the one demo account. `steam_id` unique, 17 digits; only the demo user may lack one. `library_synced_at` is when the owned-games list was last fetched from Steam (NULL = never).
 - `sessions`: server-side login sessions. Primary key is a hash of the cookie id; cascades with the user.
@@ -177,6 +204,7 @@ Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_in
 - `mods`: a mod and its author; one-to-one with its `games` row (`game_id` unique).
 - `api_keys`: mod API keys, stored as a unique SHA-256 hash; `revoked_at` revokes.
 - `link_tokens`: tokens linking a player to a mod, hashed and revocable.
+- `api_rate_limits`: one row per API key (`key_id`, cascades with the key): the start of the current one-minute window and the requests counted in it.
 - `achievements`: Steam and mod achievements together. `source` is `steam` or `mod`; unique on (`game_id`, `api_name`). `source` must match the game's `kind`, enforced by a composite foreign key (`game_id`, `source`) to `games (id, kind)`. `global_pct` has three decimals.
 - `user_games`: games a user owns, with playtime (>= 0). Primary key (`user_id`, `game_id`).
 - `user_achievements`: unlocks. Primary key (`user_id`, `achievement_id`), so repeat unlocks are no-ops with `ON CONFLICT DO NOTHING`. `unlocked_at` NULL means unlocked, time unknown.
@@ -187,7 +215,7 @@ Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_in
 
 ### Migrations
 
-Migrations are numbered `.sql` files in `server/migrations/`. `npm run migrate` applies each new one in a transaction and records it in `schema_migrations`. Never edit a migration after it has run; add a new numbered file instead. Applied so far: 001 (initial schema), 002 (source integrity and sync columns).
+Migrations are numbered `.sql` files in `server/migrations/`. `npm run migrate` applies each new one in a transaction and records it in `schema_migrations`. Never edit a migration after it has run; add a new numbered file instead. Applied so far: 001 (initial schema), 002 (source integrity and sync columns), 003 (API rate limits).
 
 ## Deployment
 
