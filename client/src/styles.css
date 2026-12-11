@@ -311,3 +311,9 @@ button.danger { background: var(--danger); }
 .challenge-name { margin: 0; font-size: 1.1rem; }
 
 .tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0; }
+
+/* Browse filters: labelled selects in a wrapping row. */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
+
+/* Green-ish "Completed" badge so it stands apart from tag badges. */
+.badge-done { background: #2e9d5b; }

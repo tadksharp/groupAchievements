@@ -1,5 +1,5 @@
 // Controlled form for a challenge's details; the parent owns the values and the Save button.
-const DIFFICULTIES = ['1 - Relaxed', '2 - Easy', '3 - Moderate', '4 - Hard', '5 - Brutal'];
+import { DIFFICULTIES } from '../lib/messages.js';
 
 export default function ChallengeDetailsForm({ value, onChange }) {
   // Copy the old values and replace one field, so the parent always gets a new object.

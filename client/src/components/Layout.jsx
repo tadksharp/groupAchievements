@@ -27,6 +27,7 @@ export default function Layout() {
             <div className="header-user">
               <nav>
                 <NavLink to="/library">Library</NavLink>
+                <NavLink to="/challenges" end>Challenges</NavLink>
                 <NavLink to="/challenges/mine">My challenges</NavLink>
               </nav>
               <span className="user-name">{user.displayName}</span>
