@@ -1,127 +1,415 @@
-/* The app's one global stylesheet. Colors live in CSS variables so a theme change is one edit. */
+/* The app's one global stylesheet: tokens, base, shared components, then a legacy block replaced page by page. */
+
+/* ---- Tokens: every colour in the app comes from here, so a theme change is one edit ---- */
 :root {
-  --bg: #12141a;
-  --surface: #1c1f28;
-  --text: #e8eaf0;
-  --muted: #9097a8;
-  --accent: #4f8cff;
-  --danger: #ff5c5c;
+  --bg: #0f151c;              /* page ground, code blocks */
+  --surface: #17202a;         /* cards, panels, nav track, inputs */
+  --surface-2: #1e2a36;       /* panels nested inside a card */
+  --raised: #22303d;          /* neutral pills, secondary buttons */
+  --raised-2: #2a3a49;        /* active nav tab, hover on raised */
+  --track: #2f4050;           /* progress bar track, input borders */
+  --text: #e9eef3;            /* primary text */
+  --text-2: #b4c2cf;          /* body copy on surfaces */
+  --muted: #9fb0c0;           /* meta text */
+  --accent: #6fdcb4;          /* primary buttons, progress fill, brand mark */
+  --accent-text: #8fe6c6;     /* links, "Unlocked" text, focus ring */
+  --accent-surface: #1d3a33;  /* unlocked icon tile and pill background */
+  --accent-hover: #c2f3e1;    /* hover for links and primary buttons */
+  --pill-text: #c9d6e2;       /* text inside neutral pills */
+  --danger: #ff8f8f;          /* error text */
+  --danger-surface: #5a2328;  /* danger button background */
 }
 
+/* ---- Base ---- */
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
   line-height: 1.5;
 }
 
-a { color: var(--accent); }
+/* Links that are not buttons: mint, no underline. */
+a:not(.button) { color: var(--accent-text); text-decoration: none; }
+a:not(.button):hover { color: var(--accent-hover); }
 
-/* Single centered column that shrinks on small screens. */
+h1, h2, h3 { line-height: 1.2; }
+
+/* Keyboard users must always see where focus is. */
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* ---- Layout ---- */
+/* Single centred column that shrinks on small screens. */
 .container {
-  max-width: 1100px;
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 0 24px;
 }
 
-.site-header {
-  background: var(--surface);
-  border-bottom: 1px solid #2a2e3a;
-}
+main.container { padding-bottom: 56px; }
 
+/* ---- Header ---- */
+.site-header { background: var(--bg); }
+
+/* Brand, tabs and user wrap onto new rows on narrow screens; no hamburger menu. */
 .header-inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 12px 24px;
+  padding-top: 16px;
+  padding-bottom: 16px;
 }
 
-.brand { font-weight: 700; }
-
-nav a {
-  color: var(--muted);
-  text-decoration: none;
-  margin-left: 1rem;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 17px;
 }
 
-nav a.active { color: var(--text); }
-
-.button-row {
+/* The tabs sit in a rounded track; the active one is raised. */
+.nav-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 999px;
 }
 
-button,
-a.button {
-  display: inline-block;
-  background: var(--accent);
-  color: #fff;
-  border: 0;
-  border-radius: 6px;
-  padding: 0.6rem 1.1rem;
-  font-size: 1rem;
-  font-family: inherit;
-  line-height: 1.5;
-  text-decoration: none;
-  cursor: pointer;
+.nav-tabs a {
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-weight: 600;
 }
 
-/* Keyboard users must always see where focus is. */
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
+.nav-tabs a:hover { color: var(--text); }
 
-button.secondary {
-  background: transparent;
-  border: 1px solid var(--muted);
+.nav-tabs a.active {
+  background: var(--raised-2);
   color: var(--text);
-  padding: 0.3rem 0.8rem;
-  font-size: 0.9rem;
 }
 
 .header-user {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 10px;
 }
 
-.header-user nav a { margin-left: 0; }
-
-.badge {
-  background: var(--accent);
-  color: #fff;
-  border-radius: 4px;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.75rem;
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--raised-2);
+  font-size: 14px;
   font-weight: 700;
 }
 
+.user-name { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Signed out: the lone sign-in button goes to the right of the brand. */
+.header-signin { margin-left: auto; }
+
+/* ---- Buttons ---- */
+/* Primary look; the variants below only change what differs. */
+button,
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 24px;
+  background: var(--accent);
+  color: var(--bg);
+  border: 0;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+a.button:hover { background: var(--accent-hover); }
+
+button.secondary,
+a.button.secondary {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+}
+
+button.secondary:hover:not(:disabled),
+a.button.secondary:hover { background: var(--raised-2); }
+
+button.danger,
+a.button.danger {
+  background: var(--danger-surface);
+  color: var(--text);
+}
+
+button.danger:hover:not(:disabled),
+a.button.danger:hover { background: var(--danger-surface); filter: brightness(1.25); }
+
+/* Smaller buttons for use inside rows and tables. */
+button.compact,
+a.button.compact {
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
 button:disabled {
-  background: var(--surface);
-  color: var(--muted);
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 1.5rem;
+}
+
+/* ---- Pills ---- */
+.pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--pill-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pill-accent {
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+.pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- Cards ---- */
+.card {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.card-hero {
+  border-radius: 24px;
+  padding: 36px;
+}
+
+/* A panel nested inside a card. */
+.card-inset {
+  background: var(--surface-2);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+/* Responsive grid: as many 340px-ish columns as fit, one column on a phone. */
+.card-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+
+/* Square tile holding an icon or an <img>; .unlocked tints it mint. */
+.icon-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.icon-tile img { width: 100%; height: 100%; object-fit: cover; }
+
+.icon-tile.unlocked { background: var(--accent-surface); }
+
+/* ---- Progress ---- */
+.progress {
+  height: 10px;
+  background: var(--track);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+/* ---- Headings ---- */
+.page-title {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.section-title {
+  margin: 36px 0 14px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* ---- Forms ---- */
+input[type="text"],
+input[type="password"],
+select,
+textarea {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--track);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+textarea { padding: 10px 14px; }
+
+/* A form sits in a card, at most 640px wide. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+  margin: 16px 0;
+  padding: 20px;
+  background: var(--surface);
+  border-radius: 20px;
+}
+
+.form input[type="text"],
+.form textarea,
+.form select { width: 100%; }
+
+.field { display: flex; flex-direction: column; gap: 4px; }
+
+.check { display: flex; gap: 8px; align-items: center; }
+
+/* A row of labelled filter/sort controls that wraps on narrow screens. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+
+/* A fieldset used only to disable its controls together; remove the browser's border and padding. */
+.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* ---- Messages ---- */
 .error { color: var(--danger); }
 
+/* A message that stands alone on a page, in a nested-panel box. */
+.notice {
+  max-width: 640px;
+  padding: 20px;
+  background: var(--surface-2);
+  border-radius: 16px;
+}
+
+.notice h1 { margin-top: 0; }
+
+/* ---- Utilities ---- */
 .muted { color: var(--muted); margin: 0.25rem 0; }
 
-/* Library: toolbar, filter/sort controls, card grid. */
+/* Text for screen readers only (for example the header of an icon-only or button-only column). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Phones: smaller titles and hero padding. */
+@media (max-width: 600px) {
+  .page-title { font-size: 28px; }
+  .card-hero { padding: 24px; }
+}
+
+/* ---- Legacy page styles: replaced task by task ---- */
+/* Old class names kept as aliases of the pill styles until later tasks rename them. */
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--pill-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-done { background: var(--accent-surface); color: var(--accent-text); }
+
+.tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.25rem 0 0; }
+
+/* Library: toolbar, card grid. */
 .toolbar { margin-bottom: 1rem; }
 
 .panel {
   background: var(--surface);
-  border: 1px solid #2a2e3a;
-  border-radius: 8px;
+  border-radius: 20px;
   padding: 1rem 1.25rem;
 }
 
@@ -134,52 +422,18 @@ button:disabled {
   color: var(--muted);
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1rem;
-  margin: 1rem 0;
-}
-
-.controls label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-input[type="text"],
-select {
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
-  font-size: 1rem;
-  font-family: inherit;
-}
-
-input:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
 .game-grid {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 1rem;
 }
 
 .game-card {
   background: var(--surface);
-  border: 1px solid #2a2e3a;
-  border-radius: 8px;
+  border-radius: 20px;
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -196,19 +450,10 @@ select:focus-visible {
 
 .game-icon-placeholder { display: inline-block; background: var(--bg); }
 
-.progress {
-  height: 8px;
-  background: var(--bg);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.progress-fill { height: 100%; background: var(--accent); }
-
 /* Game Detail: header and achievement list. */
-.game-header { display: flex; gap: 1rem; align-items: center; margin: 1rem 0 0.5rem; }
+.game-header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 1rem 0 0.5rem; }
 
-.game-header h1 { margin: 0; }
+.game-header h1 { margin: 0; overflow-wrap: anywhere; }
 
 .achievement-list {
   list-style: none;
@@ -221,8 +466,7 @@ select:focus-visible {
 
 .achievement-row {
   background: var(--surface);
-  border: 1px solid #2a2e3a;
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0.75rem 1rem;
   display: flex;
   gap: 1rem;
@@ -241,38 +485,6 @@ select:focus-visible {
 .achievement-icon-placeholder { display: inline-block; background: var(--bg); }
 
 /* Challenge editor and My challenges. */
-.header-user nav a + a { margin-left: 1rem; }
-
-.form { display: flex; flex-direction: column; gap: 1rem; max-width: 600px; margin: 1rem 0; }
-
-.field { display: flex; flex-direction: column; gap: 0.25rem; }
-
-.check { display: flex; gap: 0.5rem; align-items: center; }
-
-.form input[type="text"],
-.form textarea,
-.form select { width: 100%; }
-
-textarea {
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
-  font-size: 1rem;
-  font-family: inherit;
-}
-
-textarea:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-/* A fieldset used only to disable its controls together; remove the browser's border and padding. */
-.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-
-button.danger { background: var(--danger); }
-
 .item-list {
   list-style: none;
   margin: 0;
@@ -284,8 +496,7 @@ button.danger { background: var(--danger); }
 
 .item-row {
   background: var(--surface);
-  border: 1px solid #2a2e3a;
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0.75rem 1rem;
   display: flex;
   flex-wrap: wrap;
@@ -301,22 +512,13 @@ button.danger { background: var(--danger); }
 
 .challenge-card {
   background: var(--surface);
-  border: 1px solid #2a2e3a;
-  border-radius: 8px;
+  border-radius: 20px;
   padding: 0.75rem 1rem;
 }
 
 .challenge-list { margin-top: 1rem; }
 
-.challenge-name { margin: 0; font-size: 1.1rem; }
-
-.tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0; }
-
-/* Browse filters: labelled selects in a wrapping row. */
-.filter-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
-
-/* Green-ish "Completed" badge so it stands apart from tag badges. */
-.badge-done { background: #1f7a45; }
+.challenge-name { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
 
 /* Challenge Detail: the creator's note on an item, styled as a quote. */
 .item-note {
@@ -330,7 +532,7 @@ button.danger { background: var(--danger); }
 .secret-box {
   background: var(--surface);
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0.75rem 1rem;
   margin: 1rem 0;
   max-width: 600px;
@@ -343,28 +545,14 @@ button.danger { background: var(--danger); }
 
 .key-table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
 .key-table th,
-.key-table td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #2a2e3a; vertical-align: middle; }
+.key-table td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--raised); vertical-align: middle; }
 .key-table th { color: var(--muted); font-weight: 600; }
-
-/* Text for screen readers only (for example the header of an icon-only or button-only column). */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
 
 /* Test Console: the request log. <pre> blocks wrap long lines (curl text, JSON) instead of widening the page. */
 .console-log { list-style: none; padding: 0; margin: 1rem 0; }
 .console-entry {
   background: var(--surface);
-  border: 1px solid #2a2e3a;
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 0.5rem 1rem;
   margin-bottom: 0.75rem;
 }
@@ -372,25 +560,15 @@ button.danger { background: var(--danger); }
 .console-pre {
   margin: 0.5rem 0;
   padding: 0.5rem;
-  background: #11131a;
-  border-radius: 4px;
+  background: var(--bg);
+  border-radius: 8px;
   font-size: 0.85rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* Test Console: the key and token inputs are password-type (so a shoulder-surfer sees dots), styled like the text inputs. */
-input[type="password"] {
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
-  font-size: 1rem;
-  font-family: inherit;
-  width: 100%;
-  max-width: 600px;
-}
+/* Test Console: the key and token inputs are password-type (so a shoulder-surfer sees dots). */
+input[type="password"] { width: 100%; max-width: 600px; }
 
 /* Demo-only "Reset sample data" block on the Library and Test Console pages. */
 .reset-sample { margin: 0.75rem 0; }

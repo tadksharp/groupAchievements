@@ -23,3 +23,10 @@ export function formatRarity(globalPct) {
 export function formatDate(iso) {
   return new Date(iso).toLocaleDateString();
 }
+
+// Up to two upper-case initials from a display name, for the avatar circle; "?" when the name is blank.
+export function initials(displayName) {
+  const words = displayName.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  return words.slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+}

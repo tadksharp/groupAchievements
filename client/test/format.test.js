@@ -1,7 +1,7 @@
 // Tests for the display helpers in src/lib/format.js (plain functions, no browser needed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatRarity, completionPercent, formatPlaytime } from '../src/lib/format.js';
+import { formatRarity, completionPercent, formatPlaytime, initials } from '../src/lib/format.js';
 
 test('formatRarity: unknown, under 0.1, and one decimal otherwise', () => {
   assert.equal(formatRarity(null), 'Rarity unknown');
@@ -23,4 +23,16 @@ test('formatPlaytime: never, minutes, then hours with one decimal', () => {
   assert.equal(formatPlaytime(45), '45 min');
   assert.equal(formatPlaytime(60), '1.0 h');
   assert.equal(formatPlaytime(756), '12.6 h');
+});
+
+test('initials takes the first letter of the first two words, upper case', () => {
+  assert.equal(initials('Demo Player'), 'DP');
+  assert.equal(initials('ada lovelace king'), 'AL');
+});
+
+test('initials handles one word, extra spaces and empty names', () => {
+  assert.equal(initials('gustave'), 'G');
+  assert.equal(initials('  Demo   Player  '), 'DP');
+  assert.equal(initials(''), '?');
+  assert.equal(initials('   '), '?');
 });

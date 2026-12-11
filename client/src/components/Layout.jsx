@@ -1,7 +1,8 @@
 // Shared page frame: header with app name, nav and user info, then the current page via <Outlet />.
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { initials } from '../lib/format.js';
 
 export default function Layout() {
   const { user, error, loading, refresh, logout } = useAuth();
@@ -32,22 +33,34 @@ export default function Layout() {
     <>
       <header className="site-header">
         <div className="container header-inner">
-          <span className="brand">Achievement Challenges</span>
+          <Link to="/" className="brand">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" fill="var(--accent)" />
+              <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="var(--bg)" strokeWidth="2.6" />
+            </svg>
+            Achievement Challenges
+          </Link>
           {user && (
-            <div className="header-user">
-              <nav>
+            <>
+              <nav className="nav-tabs">
                 <NavLink to="/library">Library</NavLink>
                 <NavLink to="/challenges" end>Challenges</NavLink>
                 <NavLink to="/challenges/mine">My challenges</NavLink>
                 <NavLink to="/mods">Mods</NavLink>
                 <NavLink to="/console">Test console</NavLink>
               </nav>
-              <span className="user-name">{user.displayName}</span>
-              {user.isDemo && <span className="badge">Demo</span>}
-              <button type="button" className="secondary" onClick={handleSignOut} disabled={signingOut}>
-                {signingOut ? 'Signing out…' : 'Sign out'}
-              </button>
-            </div>
+              <div className="header-user">
+                <span className="avatar" aria-hidden="true">{initials(user.displayName)}</span>
+                <span className="user-name">{user.displayName}</span>
+                {user.isDemo && <span className="pill">Demo</span>}
+                <button type="button" className="secondary compact" onClick={handleSignOut} disabled={signingOut}>
+                  {signingOut ? 'Signing out�' : 'Sign out'}
+                </button>
+              </div>
+            </>
+          )}
+          {!user && !loading && (
+            <a className="button secondary compact header-signin" href="/api/auth/steam">Sign in with Steam</a>
           )}
         </div>
         {signOutError && (
@@ -57,7 +70,7 @@ export default function Layout() {
       <main className="container">
         {/* The first /api/me failed, so we do not know whether anyone is signed in: say so instead of a wrong page. */}
         {!loading && !user && error ? (
-          <section>
+          <section className="notice">
             <h1>Something went wrong</h1>
             <p className="error" role="alert">Could not reach the server.</p>
             <button type="button" onClick={retry} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</button>
