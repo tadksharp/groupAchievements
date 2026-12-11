@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbor: Challenge Detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#0f151c}
+a{color:#8fe6c6;text-decoration:none}a:hover{color:#c2f3e1}
+.card{background:#17202a;border-radius:16px;padding:18px;display:flex;gap:14px;align-items:flex-start}
+.ico{width:48px;height:48px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.nm{margin:0;font-size:16px;font-weight:600;color:#e9eef3}
+.ds{margin:3px 0 0;font-size:14px;color:#b4c2cf}
+.mt{margin:8px 0 0;font-size:13px;color:#9fb0c0}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:#22303d;color:#c9d6e2}
+.tab{padding:10px 16px;border-radius:999px;color:#9fb0c0;font-weight:500;font-size:15px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0f151c; color: #e9eef3; font-family: Manrope, system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+  <header style="max-width: 1160px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">
+    <span style="font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 10px"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="{{accent}}"/><path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#0f151c" stroke-width="2.6"/></svg>Achievement Challenges</span>
+    <nav style="display: flex; flex-wrap: wrap; gap: 2px; flex: 1; background: #17202a; border-radius: 999px; padding: 4px; max-width: max-content">
+      <a href="#" class="tab">Library</a>
+      <a href="#" class="tab" style="background: #2a3a49; color: #e9eef3">Challenges</a>
+      <a href="#" class="tab">My challenges</a>
+      <a href="#" class="tab">Mods</a>
+      <a href="#" class="tab">Test console</a>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 12px; margin-left: auto">
+      <span style="width: 36px; height: 36px; border-radius: 50%; background: #2a3a49; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px" aria-hidden="true">DP</span>
+      <span style="font-weight: 500">Demo Player</span>
+      <span class="pill">Demo</span>
+      <button type="button" style="min-height: 40px; padding: 0 16px; background: #17202a; color: #c9d6e2; border: 0; border-radius: 999px; font: inherit; font-weight: 500; cursor: pointer">Sign out</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1160px; margin: 0 auto; padding: 8px 24px 56px">
+    <section style="background: #17202a; border-radius: 24px; padding: 36px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
+      <div style="flex: 999 1 420px; min-width: 0">
+        <a href="#" style="font-size: 14px; font-weight: 500">← Challenges</a>
+        <h1 style="margin: 12px 0 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">The Long Weekend</h1>
+        <p style="margin: 10px 0 0; font-size: 17px; color: #b4c2cf; max-width: 52ch">Five achievements across three games. Doable in a weekend if you plan it.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px">
+          <span class="pill">by Demo Player</span>
+          <span class="pill">Difficulty 3 / 5</span>
+          <span class="pill">12 joined</span>
+          <span class="pill">cozy</span>
+          <span class="pill">completionist</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px">
+          <button type="button" style="min-height: 46px; padding: 0 24px; background: {{accent}}; color: #0f151c; border: 0; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer">Edit challenge</button>
+          <button type="button" style="min-height: 46px; padding: 0 24px; background: #2a3a49; color: #e9eef3; border: 0; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer">Leave challenge</button>
+        </div>
+      </div>
+      <div style="flex: 1 1 260px; min-width: 0; background: #1e2a36; border-radius: 20px; padding: 22px 24px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px">
+          <span style="font-size: 14px; font-weight: 600; color: #b4c2cf">Your progress</span>
+          <span style="font-size: 14px; color: #9fb0c0">3 of 5 unlocked</span>
+        </div>
+        <p style="margin: 6px 0 12px; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1">60%</p>
+        <div role="progressbar" aria-label="The Long Weekend progress" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" style="height: 10px; background: #2f4050; border-radius: 999px; overflow: hidden"><div style="width: 60%; height: 100%; border-radius: 999px; background: {{accent}}"></div></div>
+        <p style="margin: 12px 0 0; font-size: 13px; color: #9fb0c0">Joined on Dec 9, 2026</p>
+      </div>
+    </section>
+
+    <h2 style="margin: 36px 0 14px; font-size: 20px; font-weight: 700">Achievements</h2>
+    <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px">
+      <li class="card">
+        <span class="ico" style="background: #1d3a33"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6fdcb4" stroke-width="2.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <div style="flex: 1; min-width: 0"><h3 class="nm">1. First Harvest</h3><p class="ds">Bring in a full crop before the first frost.</p><p class="mt">62.4% of players · <a href="#">Hollow Orchard</a></p><p style="margin: 10px 0 0"><span class="pill" style="background: #1d3a33; color: #8fe6c6">Unlocked</span></p></div>
+      </li>
+      <li class="card">
+        <span class="ico" style="background: #1d3a33"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6fdcb4" stroke-width="2.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <div style="flex: 1; min-width: 0"><h3 class="nm">2. Night Shift</h3><p class="ds">Complete a delivery between midnight and dawn.</p><p class="mt">31.0% of players · <a href="#">Starlane Freight</a></p><p style="margin: 10px 0 0"><span class="pill" style="background: #1d3a33; color: #8fe6c6">Unlocked</span></p></div>
+      </li>
+      <li class="card">
+        <span class="ico" style="background: #1d3a33"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6fdcb4" stroke-width="2.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <div style="flex: 1; min-width: 0"><h3 class="nm">3. No Stone Unturned</h3><p class="ds">Find every hidden cellar.</p><p style="margin: 10px 0 0; padding: 10px 12px; background: #1e2a36; border-radius: 12px; font-size: 14px; color: #c9d6e2">Creator's note: save this for last. The cellar map helps.</p><p class="mt">8.7% of players · <a href="#">Hollow Orchard</a></p><p style="margin: 10px 0 0"><span class="pill" style="background: #1d3a33; color: #8fe6c6">Unlocked</span></p></div>
+      </li>
+      <li class="card">
+        <span class="ico" style="background: #22303d"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9fb0c0" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+        <div style="flex: 1; min-width: 0"><h3 class="nm">4. Dead Reckoning</h3><p class="ds">Finish a route without opening the map.</p><p class="mt">4.2% of players · <a href="#">Starlane Freight</a></p><p style="margin: 10px 0 0"><span class="pill">Locked</span></p></div>
+      </li>
+      <li class="card">
+        <span class="ico" style="background: #22303d"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9fb0c0" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+        <div style="flex: 1; min-width: 0"><h3 class="nm">5. Low Tide</h3><p class="ds">Hidden achievement: the description is secret.</p><p class="mt">1.9% of players · Tidewater</p><p style="margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 6px"><span class="pill">Hidden</span><span class="pill">Not in your library</span></p></div>
+      </li>
+    </ol>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#6fdcb4","options":["#6fdcb4","#7cc4ff","#f2c879","#f29b8e"]},"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#6fdcb4' };
+  }
+}
+</script>
+</body>
+</html>
