@@ -1,258 +1,354 @@
 # Achievement Challenge Platform
 
-A web app where players sync their Steam achievements and build shareable challenges that can span multiple games. Mod authors can also define custom achievements through a public API and reward players for finishing their content.
+A web app where players sync their Steam achievements and build shareable challenges (named, ordered sets of achievements that can span several games). Mod authors can also define custom achievements and reward players for finishing their content through a small public API.
 
-## Prerequisites
+Live site: https://group-achievements.vercel.app (click "Try the demo account"; no Steam account needed).
 
-- Node 22.12 or newer (developed on Node 26)
-- PostgreSQL
+The stack is a React single-page app (`client/`, Vite and React Router), an Express JSON API (`server/`) and PostgreSQL through the `pg` library with hand-written, parameterized SQL (no ORM). It is hosted on Vercel with Neon Postgres.
 
-## Setup
+## Contents
 
-1. `npm install`
-2. Copy `.env.example` to `.env` and fill in the values.
-3. Create two databases: `groupachievements` (dev) and `groupachievements_test` (tests), for example `createdb groupachievements` and `createdb groupachievements_test` (or `CREATE DATABASE ...` in `psql`). `.env.example` assumes the user `postgres` on port 5432 with no password: edit `DATABASE_URL` and `TEST_DATABASE_URL` in `.env` if your local Postgres uses another user, password or port.
-4. `npm run migrate`
-5. `npm run seed` (optional, loads the sample data for the demo account; see Sample data). Until you run it the demo account's Library is empty and says the sample data has not been loaded yet.
-6. In two terminals, run `npm run server-dev` and `npm run client-dev`.
-7. Open http://localhost:5173
+1. [Feature tour](#feature-tour)
+2. [Quick start](#quick-start)
+3. [Scripts](#scripts)
+4. [Environment variables](#environment-variables)
+5. [Try it in five minutes](#try-it-in-five-minutes)
+6. [Database schema](#database-schema)
+7. [Sessions and Steam sign-in](#sessions-and-steam-sign-in)
+8. [Steam sync](#steam-sync)
+9. [JSON API reference](#json-api-reference)
+10. [Mod Achievement API (for mod authors)](#mod-achievement-api-for-mod-authors)
+11. [Sample data and the seed](#sample-data-and-the-seed)
+12. [Testing](#testing)
+13. [Deployment](#deployment)
+14. [Design decisions and known limitations](#design-decisions-and-known-limitations)
+
+## Feature tour
+
+The pages, in the order you would click through them. Every page except the landing page needs a signed-in user; everything runs inside one React app with client-side routing (no full-page reloads, except the round trip to Steam when signing in).
+
+**Landing and sign-in** (`/`). Two buttons: "Sign in with Steam" and "Try the demo account". The demo account is a shared, pre-filled user that needs no Steam account. A failed Steam login returns here with an error message. If the server cannot be reached the page says so and offers "Try again". The header (after sign-in) links to Library, Challenges, My challenges, Mods and Test console, and shows a "Demo" badge for the demo account.
+
+**Library** (`/library`). Every game you own as a card: icon, playtime and an achievement progress bar such as `12 / 51 (24%)`, or "Not synced yet" / "No achievements". A filter box searches by name; a menu sorts by name, most played, or highest or lowest completion. Steam users get **Sync library** (fetches the owned-games list), **Sync achievements** (syncs the played games one request at a time, with "Syncing 3 of 41: Portal 2" and a **Stop** button) and a per-card **Sync** button. If Steam hides the data because the profile is private, the page says to set Game details to Public in Steam's privacy settings. The demo account has no sync buttons (it has no SteamID); it sees the sample library and a **Reset sample data** button (see [Sample data](#sample-data-and-the-seed)).
+
+**Game Detail** (`/games/:appId`). One game: icon, playtime, completion bar, then every achievement with its icon (greyed when locked), description, a "Hidden" badge, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked", "Locked", or "Not synced" if you have not synced that game). Secret achievements without a description say so. A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list in the browser. **Sync this game** (Steam users) syncs just that game. Achievements added by mods of this game appear in a "Mod achievements" section grouped by mod. A game that is not in your library shows the server's message and a link back.
+
+**Browsing challenges** (`/challenges`). Public challenges that contain at least one achievement, newest update first (up to 100). Each card shows name, quote, creator, difficulty, achievement and joined counts, games and tags, and for challenges you joined a progress bar and a "Completed" badge. Three dropdowns filter by tag, game and difficulty, with **Clear filters**. The filters live in the URL (`?tag=...&appId=...&difficulty=...`) so a filtered view can be linked and survives a reload. The game filter also finds challenges built from that game's mod achievements.
+
+**Challenge Detail and joining** (`/challenges/:id`). Name, quote, creator, difficulty, joined count, tags, a "Private" badge and, for the creator, an **Edit** link. Your progress ("3 / 7 achievements (42%)", plus "Completed on <date>" once finished) is shown whether or not you joined. **Join challenge** adds you; **Leave challenge** removes you. Below is the ordered achievement list: icon (greyed until unlocked), description, the creator's note, rarity, game (a link when you own it) and a status of Unlocked, Locked or Not in your library. Progress updates when you sync a game or a mod reports an unlock. A private challenge that is not yours and that you did not join answers "Challenge not found".
+
+**My challenges and the editor** (`/challenges/mine`, `/challenges/new`, `/challenges/:id/edit`). My challenges lists your own challenges (with **New challenge** and a **View** link each) and a "Challenges I joined" section. The editor has a details form (name, quote, difficulty, tags, public) and, once saved, an ordered achievement list (a note per item, Move up, Move down, Remove) plus a picker: choose a game from your library, search its achievements and press Add (up to 100 items). **Save changes** sends the details and then the whole list; "Unsaved changes" shows until a save succeeds, and the browser asks before a reload or tab close while changes are unsaved. **Delete challenge** asks for confirmation. The picker lists only games with synced achievements, and mod achievements appear after the Steam ones with a "Mod: name" badge, so one challenge can mix Steam and mod achievements.
+
+**Mods and the mod dashboard** (`/mods`, `/mods/new`, `/mods/:id`). "My mods" and "All mods" with name, parent game, author, achievement count and a "Linked" badge when you have an active link token. **Register a mod** takes a name, a description and a game from your library. On any mod's page a player can **Generate link token** (shown once; **Generate a new one** replaces it, **Revoke** disables it). On your own mod's page an extra **Mod dashboard** appears: **Save details**, **Delete mod**, **Add achievement** (API name, name, description, Hidden), Edit and Delete per achievement, and **Create key** / **Revoke** for API keys (the key is shown once). Nobody else sees the dashboard.
+
+**Test console** (`/console`). Plays the part of a game mod so the mod features can be graded without installing a game. It calls the public API (`/api/v1/unlock` and `/api/v1/status`) from the browser with only the two headers and no session cookie, and logs each call as a `curl` command with placeholders in place of the secrets. Steps: choose a mod, create a key, generate a link token, pick an achievement and press **Send unlock** (or **Get status**). `/console?mod=<id>` preselects a mod; the mod page links to it. Keys and tokens exist only in the page's memory (never the URL, local storage or the log). The console only creates keys for mods you own.
+
+## Quick start
+
+From a fresh clone. You need **Node 22.12 or newer** (the project was developed on Node 26) and a local **PostgreSQL**. Commands are the same in bash and PowerShell unless marked.
+
+1. Install the dependencies (one install covers both `client/` and `server/`, which are npm workspaces):
+   ```
+   npm install
+   ```
+2. Create two empty databases, one for development and one for the tests:
+   ```
+   createdb groupachievements
+   createdb groupachievements_test
+   ```
+   (`createdb` ships with PostgreSQL; or run `CREATE DATABASE groupachievements;` in `psql`.)
+3. Create your `.env` from the template. Bash: `cp .env.example .env`. PowerShell: `Copy-Item .env.example .env`. Then edit it:
+   - `.env.example` assumes the user `postgres` on port 5432 with no password. If your local Postgres uses another user, password or port, change `DATABASE_URL` and `TEST_DATABASE_URL`.
+   - Set `SESSION_SECRET` to a long random string; sign-in fails without it. This prints one: `node -p "require('crypto').randomBytes(32).toString('hex')"`
+   - `STEAM_API_KEY` can stay empty for now (see step 8).
+4. Create the tables:
+   ```
+   npm run migrate
+   ```
+5. Load the sample data (the demo account's library, challenges and mods):
+   ```
+   npm run seed
+   ```
+6. Start the API and the web app, each in its own terminal:
+   ```
+   npm run server-dev
+   npm run client-dev
+   ```
+   The API listens on http://localhost:3000. The web app runs on http://localhost:5173 and forwards `/api` requests to the API, so the browser sees one origin and the session cookie just works.
+7. Open http://localhost:5173 and click **Try the demo account**.
+8. Optional, real Steam: get a Steam Web API key at https://steamcommunity.com/dev/apikey, put it in `STEAM_API_KEY` in `.env`, restart `npm run server-dev`, and sign in with Steam. "Sign in with Steam" itself needs no key (OpenID does not use one); the key is needed for the sync buttons, which answer 503 "Steam sync is not set up on this server yet" without it. Steam only shows a profile's games and achievements if that profile's Game details are public. A new Steam user's Library is empty until you press **Sync library**.
+
+`npm test` needs the `groupachievements_test` database from step 2 (see [Testing](#testing)).
 
 ## Scripts
 
+All run from the repository root.
+
 | Script | What it does |
 | --- | --- |
-| `npm run client-dev` | Vite dev server for the React app (port 5173, proxies `/api` to the server) |
-| `npm run server-dev` | Express API with auto-restart (port 3000) |
-| `npm run migrate` | Applies new SQL files from `server/migrations/` |
-| `npm run seed` | Resets and refills the demo account's sample data (safe to run again); prints its target database and refuses a remote one unless `SEED_ALLOW_REMOTE=1` |
-| `npm test` | Runs the server tests against the test database, then the client logic tests (sorting, filtering and formatting; no database needed) |
+| `npm install` | Installs dependencies for the root, `client/` and `server/` |
+| `npm run migrate` | Applies new SQL files from `server/migrations/` to `DATABASE_URL` and records them in `schema_migrations` |
+| `npm run seed` | Resets and refills the sample data in `DATABASE_URL` (safe to run again). Prints the database it will change and refuses a remote one unless `SEED_ALLOW_REMOTE=1` |
+| `npm run server-dev` | Express API on port 3000 (or `PORT`), restarting when a file changes (`node --watch`) |
+| `npm run client-dev` | Vite dev server for the React app on port 5173, proxying `/api` to port 3000 |
+| `npm test` | Server tests against the test database, then the client logic tests |
 | `npm run build` | Builds the client into `client/dist/` |
 
 ## Environment variables
 
+Read from the real environment, or from a `.env` file in the repository root when one exists (the real environment wins). `.env` is git-ignored; `.env.example` is the template.
+
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Postgres connection string (Neon pooled URL in production) |
-| `TEST_DATABASE_URL` | Local/test only: test database; its name must end in `_test` |
-| `STEAM_API_KEY` | Steam Web API key (server-side only), required for Steam sync. Get one at https://steamcommunity.com/dev/apikey. Without it the sync routes answer 503 "Steam sync is not set up on this server yet" |
-| `SESSION_SECRET` | Long random string for session security |
-| `APP_URL` | Public URL of the site, e.g. `http://localhost:5173` |
-| `SEED_ALLOW_REMOTE` | Only for `npm run seed`: set to `1` to let it seed a database that is not on this machine (see Seeding production) |
+| `DATABASE_URL` | Postgres connection string. In production this is Neon's **pooled** URL (a pooled connection goes through Neon's connection pooler, which lets many short-lived serverless instances share a few real database connections) |
+| `TEST_DATABASE_URL` | Local only: the database `npm test` uses. Its name must end in `_test`; the tests refuse to run otherwise, because they wipe it |
+| `STEAM_API_KEY` | Steam Web API key, read only on the server and never sent to the browser. Needed for sync only; without it the sync routes answer 503 |
+| `SESSION_SECRET` | Long random string; keys the hash of the session cookie value (see [Sessions](#sessions-and-steam-sign-in)). Changing it signs everyone out |
+| `APP_URL` | The public URL of the site, for example `http://localhost:5173`. Used for Steam's return address and the redirect after sign-in; if it starts with `https://` cookies are marked `Secure`. On Vercel the server refuses to start without it |
+| `SEED_ALLOW_REMOTE` | Only for `npm run seed`: set to exactly `1` to let it change a database that is not on this machine |
+| `PORT` | Optional: port for `npm run server-dev` (default 3000) |
+| `DATABASE_URL_UNPOOLED` | Production only: Neon's direct (non-pooled) URL, used from your machine for migrations and seeding (see [Deployment](#deployment)). The app itself never reads it |
 
-## Sample data
+## Try it in five minutes
 
-`npm run seed` fills the demo account with a fictional sample world so every feature can be tried without a Steam library. Everything is made up: four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit", Steam app ids 2000000001 to 2000000004), three sample users with SteamIDs starting with zeros (Sample Author, Sample Player, Sample Rival), two mods (Deep Embers, owned by the demo user, with an active and a revoked API key; and Night Shift, owned by Sample Author; no link tokens, so nothing secret is seeded) and seven challenges. The data also covers some edge cases on purpose: hidden achievements (a Steam one with no description, a mod one whose description the demo user cannot read until unlocking it) and an achievement rarer than 0.1%. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. The challenge "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` achievement through `POST /api/v1/unlock` and it completes.
+On the demo account after `npm run seed` (or on the live site):
 
-The seed is re-runnable and resets the demo account: it deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins and link tokens, then recreates them. Real users keep their accounts, games and own challenges, but a re-seed removes some of their data: their joins and completions in sample or demo-made challenges (those challenges are deleted), their link tokens for the sample mods and their unlocks of those mods' achievements (the mods are deleted), and any of their own challenge items that point at a sample achievement (a challenge left with no items is no longer complete for anyone). Dates are computed from the current time, so the data always looks recent. Run it only against a database you mean to fill.
+1. **Library.** Click "Try the demo account". You land on the Library: Emberfall is complete, Tidewrack Station is part way, Lanternwood has not been started. Change the sort to "Lowest completion".
+2. **Game Detail.** Open Emberfall. Try the Show and Sort menus. "Phoenix Rising" is hidden and rare; Lanternwood has an achievement under 0.1%.
+3. **Browse challenges.** Open **Challenges**. Filter by a tag and a difficulty, then reload the page: the filter is still there because it is in the address. Open "Tide Tamer" and see your partial progress.
+4. **Build a challenge.** Open **My challenges**, press **New challenge**, fill in the details, create it, then add a few achievements from the picker (include one of the Deep Embers mod achievements), reorder them and press **Save changes**. Mark it public and it shows up in Challenges.
+5. **Unlock a mod achievement.** Open **Mods**, then "Deep Embers" (your mod). Press **Open the test console for this mod**, press **Create a key for me**, then **Generate a link token for me**, choose `lava_walker` and press **Send unlock**. The log shows a `curl` command, `200 OK` and `newlyUnlocked: true`. Send again: still 200, now `newlyUnlocked: false`. Open the challenge "Deep Embers Run": it is now complete, because that unlock was the last one it needed.
+6. **Reset.** The demo account is shared, so the sample data may have been changed by someone else. Press **Reset sample data** (on the Library or the Test console page), confirm, and the sample world is put back. It can be pressed at most once every two minutes. The same button also loads the sample data into a database that was migrated but not seeded, once you have signed in with the demo account.
 
-The seed is one transaction: if it fails, nothing changes and you can run it again. It does not lock the other tables, so it can lose a race with live traffic (for example a player joining a sample challenge at that moment); the next run fixes that. Two seeds cannot interleave: the second waits for the first (a Postgres advisory lock released at commit or rollback).
+The completing unlock works once per reset: after `lava_walker` is unlocked, the console answers `newlyUnlocked: false`. To try a fresh unlock without resetting, add a new achievement to the mod, put it in a challenge you can edit, join that challenge, then unlock it from the console.
 
-The command prints which database it is about to change (`Seeding database "name" on host...`, never the user or password) and, if the host is not `localhost`, `127.0.0.1` or `::1`, refuses with exit code 1 unless the environment variable `SEED_ALLOW_REMOTE=1` is set. The check lives in `server/src/seedTarget.js`.
+## Database schema
 
-## Signing in
+Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (all tables except `api_rate_limits`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns) and `003_api_rate_limits.sql`. There are 14 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
 
-- **Steam**: the "Sign in with Steam" link goes to `/api/auth/steam`, which sends the browser to Steam's OpenID 2.0 page. Steam sends it back to `/api/auth/steam/return`; the server checks the response with Steam (`check_authentication`), creates a session, and redirects to `/library`. On failure you land on `/?error=steam_login_failed`.
-- **Demo**: "Try the demo account" calls `POST /api/auth/demo` and signs in as "Demo Player" without Steam. That user is created on the first demo login, and `npm run seed` fills it with sample data (see Sample data).
-- The session is an httpOnly cookie holding a random id; the client asks `GET /api/me` on page load to learn who is signed in. "Sign out" calls `POST /api/auth/logout`.
+| Table | Purpose and keys | Constraints that enforce rules |
+| --- | --- | --- |
+| `users` | Steam accounts and the one demo account. `steam_id` (64-bit SteamID kept as text; it does not fit a JavaScript number), `display_name`, `avatar_url`, `is_demo`, `created_at`, `library_synced_at` (when the owned-games list was last fetched; NULL means never; also the clock behind the library sync cooldown, and for the demo user the time of the last reset) | `steam_id` UNIQUE and must be exactly 17 digits; `CHECK (is_demo OR steam_id IS NOT NULL)` so only the demo user lacks a SteamID; a partial unique index `users_single_demo` allows at most one `is_demo` row; `display_name` 1 to 64 characters |
+| `sessions` | Server-side login sessions. Primary key `id_hash` (a keyed hash of the cookie value, not the cookie itself), `user_id`, `created_at`, `expires_at` | `user_id` references `users` with `ON DELETE CASCADE`; index on `user_id` |
+| `games` | Steam games and mod games in one table. `kind` (`steam` or `mod`), `steam_appid`, `parent_game_id` (a mod's game points at the Steam game it modifies), `name`, `icon_url` | `kind IN ('steam','mod')`; a `CHECK` says a steam game has an app id and no parent, a mod game has a parent and no app id; `steam_appid` UNIQUE; `parent_game_id` references `games` with cascade; `UNIQUE (id, kind)` (migration 002) so other tables can reference the pair |
+| `mods` | A mod and its author. `author_id`, `game_id` (the mod's own `games` row, where its name lives), `description` | `author_id` references `users` (cascade); `game_id` UNIQUE and references `games` (cascade), so a mod is one-to-one with its game row |
+| `api_keys` | Mod API keys. `mod_id`, `key_hash`, `key_prefix` (first characters, so an owner can tell keys apart), `label`, `created_at`, `last_used_at`, `revoked_at` | `key_hash` UNIQUE and holds a SHA-256 hash, never the key; `mod_id` references `mods` (cascade); a non-NULL `revoked_at` revokes the key |
+| `link_tokens` | A player's token for a mod. `user_id`, `mod_id`, `token_hash`, `created_at`, `revoked_at` | `token_hash` UNIQUE (SHA-256 hash); both foreign keys cascade; index on (`user_id`, `mod_id`) |
+| `api_rate_limits` | The request counter for the public mod API: one row per API key. Primary key `key_id`, `window_start`, `request_count` | `key_id` references `api_keys` (cascade); `CHECK (request_count >= 1)` |
+| `achievements` | Steam and mod achievements together. `game_id`, `source`, `api_name`, `name`, `description`, `icon_url`, `hidden`, `global_pct` (percent of all players who have it; NULL when unknown; `NUMERIC(6,3)` so the rarest ones do not all round to 0) | `source IN ('steam','mod')`; `UNIQUE (game_id, api_name)`; the composite foreign key `(game_id, source)` to `games (id, kind)` means a mod achievement cannot be attached to a Steam game or the reverse; `global_pct` between 0 and 100; length limits on `api_name` (1 to 128) and `name` (1 to 200) |
+| `user_games` | Games a user owns. Primary key (`user_id`, `game_id`), `playtime_minutes`, `last_synced_at` (when that game's achievements were last read; also the clock behind the per-game sync cooldown) | `playtime_minutes >= 0`; both foreign keys cascade |
+| `user_achievements` | Unlocks. Primary key (`user_id`, `achievement_id`), `unlocked_at` | The primary key makes a repeat unlock a no-op (`ON CONFLICT DO NOTHING`); `unlocked_at` may be NULL, meaning "unlocked, time unknown" (Steam reports time 0 for some old unlocks); both foreign keys cascade |
+| `challenges` | A user's challenge. `creator_id`, `name`, `quote`, `difficulty`, `is_public`, `created_at`, `updated_at` | `name` 1 to 100 characters; `quote` at most 280; `difficulty` between 1 and 5; `creator_id` references `users` (cascade) |
+| `challenge_items` | The achievements in a challenge, in order. `challenge_id`, `achievement_id`, `position`, `note` | `UNIQUE (challenge_id, achievement_id)` (no repeats); `UNIQUE (challenge_id, position)` declared `DEFERRABLE INITIALLY DEFERRED` (checked at commit, so a reorder can swap positions inside one transaction); `position >= 0`; `note` at most 500 characters; `challenge_id` cascades, but `achievement_id` is `ON DELETE RESTRICT`, so an achievement used by a challenge cannot be deleted |
+| `challenge_tags` | Tags of a challenge. Primary key (`challenge_id`, `tag`) | `tag = lower(tag)` and 1 to 30 characters; cascade with the challenge |
+| `challenge_participants` | Who joined a challenge. Primary key (`challenge_id`, `user_id`), `joined_at`, `completed_at` (set once, when the user has every item unlocked) | Both foreign keys cascade; index on `user_id` |
+| `schema_migrations` | Created by the migration runner, not by a migration file. Primary key `name` (the file name), `applied_at` | Records which migration files have run |
 
-**Security notes**: sessions live in Postgres and only an HMAC of the cookie value is stored. The cookie is httpOnly and SameSite=Lax (Secure when `APP_URL` is https). Steam assertions are verified with `check_authentication`. A short-lived `steam_state` cookie ties the Steam return to the browser that started the login, so a captured return URL cannot sign someone else in.
+Several indexes (on foreign-key columns such as `user_achievements.achievement_id` and `challenge_tags.tag`) support the joins below; they are in the migration files.
 
-## API
+### Migrations
 
-All responses are JSON, and errors look like `{ "error": "message" }`. The exceptions are `GET /api/auth/steam` and `GET /api/auth/steam/return`, which answer with redirects because the browser navigates to them.
+Migrations are numbered plain `.sql` files in `server/migrations/`. The runner (`server/src/migrate.js`) applies each file that is not yet in `schema_migrations`, in name order, each inside its own transaction together with the row that records it, so a failed file leaves nothing half-applied. Never edit a migration that has run; add a new numbered file instead. Production has migrations 001, 002 and 003 applied.
 
-| Route | What it does |
-| --- | --- |
-| `GET /api/health` | Server liveness check |
-| `GET /api/auth/steam` | Redirects the browser to Steam to sign in |
-| `GET /api/auth/steam/return` | Steam sends the browser back here; verifies, creates a session, redirects |
-| `POST /api/auth/demo` | Signs in as the demo user; returns `{ user }` |
-| `POST /api/auth/logout` | Ends the session; returns `{ ok: true }` |
-| `GET /api/me` | Returns `{ user }`, or `{ user: null }` when signed out |
-| `POST /api/sync` | Signed in, Steam users only: copies the profile, owned games and playtime from Steam into Postgres |
-| `POST /api/sync/:appId` | Signed in, Steam users only: copies one owned game's achievements and your unlocks |
-| `GET /api/games` | Signed in: your library as `{ librarySyncedAt, games }`, each game with playtime, achievement total and your unlocked count |
-| `GET /api/games/:appId` | Signed in: one owned game as `{ game, achievements, modAchievements }`, each achievement with rarity (`globalPct`, null if unknown) and whether you unlocked it; `modAchievements` lists the achievements of every mod of this game (same fields plus `modId` and `modName`, ordered by mod name then id; `game.achievementCount` and `unlockedCount` stay Steam-only); 404 if the game is not in your library |
-| `POST /api/challenges` | Signed in: creates a challenge (`name` required; `quote`, `difficulty`, `isPublic`, `tags` optional); answers 201 `{ challenge }` |
-| `GET /api/challenges` | Signed in: browse public challenges that have at least one item, as `{ challenges }` (id, name, quote, difficulty, isPublic, tags, gameNames, creatorName, isOwner, itemCount, unlockedCount, participantCount, joined, completedAt, updatedAt), newest update first, at most 100. Optional filters: `tag`, `appId` (Steam app id), `difficulty` (1-5), `joined=1` (only challenges you joined, even if private or empty). A bad value or a repeated parameter answers 400 |
-| `GET /api/challenges/filters` | Signed in: the choices for the filters, `{ tags: [{ tag, count }], games: [{ appId, name, count }] }`, from public non-empty challenges (up to 50 tags, most used first; Steam games by name) |
-| `GET /api/challenges/mine` | Signed in: your challenges as `{ challenges }` (id, name, quote, difficulty, isPublic, tags, itemCount, updatedAt), most recently updated first |
-| `GET /api/challenges/:id` | Signed in: one challenge as `{ challenge }` with its tags, creator name, `isOwner`, your own `joined`, `joinedAt`, `completedAt`, `unlockedCount`, `itemCount`, `participantCount` and ordered `items` (achievement, game, rarity, whether you unlocked it, and `inLibrary`: whether you own its game) |
-| `PATCH /api/challenges/:id` | Signed in, creator only: changes only the fields sent (sending `tags` replaces the whole tag list); answers `{ challenge }` |
-| `PUT /api/challenges/:id/items` | Signed in, creator only: body `{ items: [{ achievementId, note }] }` replaces the whole ordered list (array order is the order; `[]` clears it); at most 100 items, notes up to 500 characters, no repeats; every achievement must come from a game in your library; answers `{ challenge }` |
-| `POST /api/challenges/:id/join` | Signed in: joins a challenge you can see (public, yours, or already joined); joining twice changes nothing; answers `{ challenge }` with `joined: true` |
-| `DELETE /api/challenges/:id/join` | Signed in: leaves a challenge (removes only your own participation, also fine if you never joined); answers `{ ok: true }` |
-| `DELETE /api/challenges/:id` | Signed in, creator only: deletes the challenge with its items, tags and participants; answers `{ ok: true }` |
-| `POST /api/mods` | Signed in: creates a mod (`name`, `parentAppId` required, `description` optional); `parentAppId` must be a Steam game in your library; at most 10 mods per author; answers 201 `{ mod }` |
-| `GET /api/mods` | Signed in: every mod as `{ mods }` (id, name, description, authorName, isOwner, linked, parentGame, achievementCount, createdAt), yours first, then by name, at most 100 |
-| `GET /api/mods/:id` | Signed in: one mod as `{ mod }` with its parent game, `parentInLibrary` and its `achievements` (with your own `unlocked` and `unlockedAt`), your active `linkToken` (or `null`) and, for the author only, its `keys` |
-| `PATCH /api/mods/:id` | Signed in, author only: changes `name` and/or `description`; `parentAppId` cannot change; answers `{ mod }` |
-| `DELETE /api/mods/:id` | Signed in, author only: deletes the mod with its achievements, keys, tokens and unlocks; answers `{ ok: true }`, or 409 while any challenge (possibly another player's) uses one of its achievements |
-| `POST /api/mods/:id/achievements` | Signed in, author only: adds an achievement (`apiName` and `name` required, `description`, `hidden` optional); at most 100 per mod; answers 201 `{ achievement }`, 409 for a repeated `apiName` |
-| `PATCH /api/mods/:id/achievements/:achievementId` | Signed in, author only: changes `name`, `description`, `hidden` (not `apiName`); answers `{ achievement }`; 404 if the achievement is not this mod's |
-| `DELETE /api/mods/:id/achievements/:achievementId` | Signed in, author only: deletes the achievement and its unlocks; 409 while any challenge (possibly another player's) uses it; answers `{ ok: true }` |
-| `POST /api/mods/:id/keys` | Signed in, author only: creates an API key (`label` optional, up to 50 characters); at most 5 active keys per mod (409); answers 201 `{ key, plaintext }`, the only time the plaintext is shown |
-| `DELETE /api/mods/:id/keys/:keyId` | Signed in, author only: revokes a key (a second call keeps the first `revokedAt`); answers `{ key }`; 404 if the key is not this mod's |
-| `POST /api/link-tokens` | Signed in: body `{ modId }`; creates a link token for any mod and revokes your previous one for that mod; answers 201 `{ linkToken, plaintext }`; 400 for a bad `modId`, 404 for an unknown mod |
-| `GET /api/link-tokens` | Signed in: your active link tokens as `{ linkTokens }` (id, modId, modName, createdAt), newest first |
-| `DELETE /api/link-tokens/:id` | Signed in: revokes one of your own tokens; answers `{ ok: true }` (also when already revoked); 404 if it is not yours |
-| `POST /api/v1/unlock` | Mod API (no session): headers `Authorization: Bearer <key>` and `X-Link-Token`; body `{ "achievement": "<apiName>" }`; unlocks one of the mod's achievements for the linked player; answers 200 `{ achievement, newlyUnlocked, unlockedAt }`; 400, 401, 404, 429 (see "Mod Achievement API") |
-| `GET /api/v1/status` | Mod API (no session): same headers; answers 200 `{ mod, player, achievements }` with the player's unlocked state for every achievement of the mod; 401, 429 |
+### Notable SQL
 
-### Steam sync
+**Unlocks never duplicate.** The mod API and the Steam sync both insert with `ON CONFLICT DO NOTHING`. An *upsert* is an insert that does something else when the row already exists; here the "something else" is nothing, so an unlock never changes once written:
 
-`POST /api/sync` calls `GetPlayerSummaries` (display name and avatar) and `GetOwnedGames` (games, icons, playtime) and stores them in `users`, `games` and `user_games`. `POST /api/sync/:appId` then calls `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp` and `GetPlayerAchievements` for that one game and stores `achievements` and `user_achievements`. Rarity is optional: if that call fails, the sync still succeeds and any stored percentages are kept.
-Each game is its own request because a serverless function has a time limit, and syncing a whole library in one call could exceed it. The Library page calls it once per game.
-A private profile does not crash anything: the sync answers 200 with `isPrivate: true`, deletes nothing, and the page explains how to make the profile public. A game whose achievement progress is hidden is not marked as synced, so the Library keeps showing it as "Not synced yet" instead of 0%. Syncing twice never duplicates rows.
-`STEAM_API_KEY` is required and is read only on the server; it is never sent to the browser. Without it, sync answers 503. The demo account cannot sync (it has no SteamID).
+```sql
+INSERT INTO user_achievements (user_id, achievement_id) VALUES ($1, $2)
+ON CONFLICT DO NOTHING RETURNING unlocked_at;
+```
 
-### Library view
+If a row came back, the unlock is new; if not, the unlock existed already.
 
-The Library page (`/library`) lists every owned game as a card: icon, playtime, and an achievement progress bar (`12 / 51 (24%)`), or "Not synced yet" / "No achievements". A filter box searches by name and a menu sorts by name, most played, or highest/lowest completion.
+**Syncs are upserts.** The library sync inserts every owned game with `INSERT ... SELECT ... FROM unnest($1::int[], $2::text[], ...) ON CONFLICT (steam_appid) DO UPDATE SET name = ..., icon_url = ...`. `unnest` turns parallel arrays into rows, so a library of thousands of games is one round trip, and a game another user already added is updated instead of duplicated. The achievement sync uses the same idea with `ON CONFLICT (game_id, api_name) DO UPDATE`, which keeps an achievement's id stable so challenges that point at it keep working, and `COALESCE(EXCLUDED.global_pct, achievements.global_pct)` so a missing rarity does not erase a stored one.
 
-Steam users get two buttons. **Sync library** fetches the owned-games list. **Sync achievements** syncs every played game one request at a time (never-synced games first), shows "Syncing 3 of 41: Portal 2", and has a **Stop** button; each card also has its own **Sync** button. If Steam hides the games list or achievements because the profile is private, the page says to set Game details to Public in Steam privacy settings. The demo account never sees the sync buttons; with the sample data loaded it sees the normal Library, and without it a note that the sample data has not been loaded yet.
+**Progress is computed, completion is stored.** A challenge's progress is never stored; it is counted on every read by joining the challenge's items with the viewer's unlocks. Only the moment of completion is stored, in `challenge_participants.completed_at`, by one statement in `server/src/completions.js`:
 
-### Game Detail view
+```sql
+UPDATE challenge_participants cp SET completed_at = now()
+ WHERE cp.completed_at IS NULL
+   AND EXISTS (SELECT 1 FROM challenge_items ci WHERE ci.challenge_id = cp.challenge_id)   -- an empty challenge is never complete
+   AND NOT EXISTS (                                                                          -- no item is missing
+         SELECT 1 FROM challenge_items ci
+           LEFT JOIN user_achievements ua ON ua.achievement_id = ci.achievement_id AND ua.user_id = cp.user_id
+          WHERE ci.challenge_id = cp.challenge_id AND ua.user_id IS NULL);
+```
 
-Each game name in the Library links to `/games/:appId`. The page shows the game's icon, playtime and completion bar, then every achievement with its icon (greyed when locked), description, a "Hidden" badge, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked", "Locked", or "Not synced" when you have not synced that game yet, because your progress is then unknown). Secret achievements with no description show "Hidden achievement: the description is secret." A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list; they are applied in the browser while rendering. **Sync this game** (Steam users only) syncs that one game and reloads the page. A never-synced game says so, and a game with no achievements says that. A game that is not in your library shows the server's message with a link back to the Library.
+(The real statement also narrows by user and challenge.) "Complete" means "there is no item this participant has not unlocked". It is run in four places: after a game sync, after joining, after the creator saves a new item list, and after a mod unlock. A second statement, `clearStaleCompletions`, runs when the item list changes and clears `completed_at` only for participants who are no longer complete; those who still have everything keep their original time, so a note-only save changes nothing.
 
-### Browsing challenges
+**Rate limit in one statement.** The mod API counts requests per key with a single upsert on `api_rate_limits` (`server/src/rateLimit.js`): insert a row with count 1, and on conflict either start a new window (if the stored window is more than 60 seconds old) or add 1. The upsert locks that key's row, so simultaneous requests are counted one after another and exactly 60 get through per window.
 
-**Challenges** (`/challenges`, the second link in the header nav, after Library) lists public challenges, newest update first (up to 100). Each card shows the name (linking to `/challenges/:id`), quote, creator, difficulty, achievement and joined counts, games, tags, and, for challenges you joined, a progress bar and a "Completed" badge. Three dropdowns filter by tag, game and difficulty, with a **Clear filters** button. The filters live in the URL (`?tag=...&appId=...&difficulty=...`), so a filtered view can be linked and survives a reload. The game filter also matches challenges built from that game's mod achievements. If the filter options cannot be loaded the list still shows. The page loads through the shared `useApiLoad` hook (`client/src/lib/useApiLoad.js`).
+**Replacing a challenge's items.** In one transaction: lock the challenge row (`SELECT ... FOR UPDATE`, so two saves of the same challenge run one after the other), check that every requested achievement belongs to a game in the user's library (a mod's achievements count when the user owns its parent game), delete the old items, insert the new ones with `WITH ORDINALITY` supplying `position`, and update completions. Any failure rolls everything back.
 
-### Challenge Detail and joining
+## Sessions and Steam sign-in
 
-**Challenge Detail** (`/challenges/:id`) shows one challenge: name, quote, creator, difficulty, joined count, tags, a Private badge, and an **Edit** link for the creator. Your own progress (a bar and "3 / 7 achievements (42%)", plus "Completed on <date>" once finished) is shown whether or not you joined. **Join challenge** adds you; **Leave challenge** removes you. Below is the ordered list of achievements, each with its icon (greyed until unlocked), description, the creator's note, rarity, game (a link to the game page when you own it) and a status: Unlocked, Locked, or Not in your library. Progress updates when you sync a game. A private challenge that is not yours and that you did not join answers "Challenge not found". **My challenges** also has a **Challenges I joined** section (cards with progress, linking to the detail page); each of your own challenges has a **View** link next to its editor link.
+**Sessions.** Serverless functions cannot keep sessions in memory (each request may run in a different instance), so sessions live in the `sessions` table. The browser holds one cookie, `sid`, containing a random 256-bit value; it is httpOnly (page JavaScript cannot read it), SameSite=Lax (the browser does not send it on cross-site POSTs) and Secure when `APP_URL` is https. The table stores only an HMAC (a hash keyed with `SESSION_SECRET`) of that value, so a leaked table cannot be replayed and cannot be forged without the secret. Sessions last 7 days. The client calls `GET /api/me` on page load to learn who is signed in; `POST /api/auth/logout` deletes the session row. Every sign-in also deletes the expired sessions of that same user (cheap housekeeping, since serverless has no background jobs); other users' expired rows stay until they sign in again, and an expired session never authenticates anyone because every lookup checks `expires_at`.
 
-### My Challenges and the Challenge Editor
+**Steam sign-in (OpenID 2.0, written by hand; no passport-steam).** OpenID is a protocol where a site sends you to another site (Steam) to prove who you are and Steam sends you back with a signed answer.
 
-**My challenges** (`/challenges/mine`, also in the header nav) lists your challenges with quote, difficulty, achievement count, tags and Public/Private, and has a **New challenge** button. `/challenges/new` is the details form (name, quote, difficulty, tags, public); **Create challenge** saves it and opens the editor. `/challenges/:id/edit` adds the ordered achievement list (note per item, Move up, Move down, Remove) and a picker: choose a game from your library, search its achievements and press Add (up to 100). **Save changes** sends the details (PATCH) and then the whole list (PUT); "Unsaved changes" shows until a save succeeds. **Delete challenge** asks for confirmation inline. The picker lists only games with synced achievements; a game you have not synced yourself shows its achievements as "Not synced". While a save or delete runs the whole form is disabled, and the browser asks before a reload or tab close while changes are unsaved (links inside the app are not blocked). Opening someone else's challenge here says you can only edit your own.
+1. The "Sign in with Steam" link goes to `GET /api/auth/steam`. The server makes a random `state` value, stores it in a short-lived (10 minute) `steam_state` cookie, and redirects the browser to Steam with a `return_to` address that contains the state.
+2. Steam redirects the browser to `GET /api/auth/steam/return` with its answer in the query string.
+3. The server checks, in `server/src/steamOpenId.js`: the state cookie exists and matches the `return_to` Steam signed; mode is `id_res` (a cancelled login is not); the answer came from Steam's endpoint; `claimed_id` matches `^https://steamcommunity.com/openid/id/(\d{17})$` exactly and `identity` agrees; Steam's signature covers the fields we rely on; and finally the server POSTs all the returned parameters back to Steam with `openid.mode=check_authentication`, and only a reply containing `is_valid:true` counts. The SteamID comes from `claimed_id`; a SteamID sent by the client is never trusted.
+4. On success the user row is created if needed (`INSERT ... ON CONFLICT (steam_id) DO UPDATE`), a session is created, and the browser is redirected to `/library`. On any failure it is redirected to `/?error=steam_login_failed`. The state cookie is single use: it is cleared whatever the outcome.
+
+**Demo login.** `POST /api/auth/demo` signs in as the one demo user (created on first use by an upsert against the `users_single_demo` index). It has no SteamID, so it can never sync.
+
+## Steam sync
+
+Steam data is copied into your own Postgres tables, then joined with challenges. All Steam calls are server-side (`server/src/steamApi.js`), using the key in `STEAM_API_KEY`.
+
+- `POST /api/sync` calls `GetPlayerSummaries` (name and avatar) and `GetOwnedGames` (with `include_appinfo`) and writes `users`, `games` and `user_games`.
+- `POST /api/sync/:appId` calls `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp` and `GetPlayerAchievements` for one owned game and writes `achievements` and `user_achievements`, then stamps completions. Rarity is optional: if that call fails, the sync still succeeds and stored percentages are kept.
+- **One game per request** because a serverless function has a time limit; the Library's "Sync achievements" loops over games from the browser.
+- **Private profiles do not crash anything.** If Steam hides the games list, the library sync answers 200 with `isPrivate: true`, deletes nothing, and the page explains how to make the profile public. If a game's progress is hidden, the game sync answers 200 with `isPrivate: true`, keeps any stored unlocks and does not mark the game as synced, so the Library still shows "Not synced yet" instead of a false 0%.
+- **Odd Steam answers.** A list that is present but not an array is treated as a Steam error (502); null entries and entries missing their app id or API name are skipped; duplicate app ids or API names in one answer are de-duplicated; games are written in app-id order so two simultaneous syncs lock rows in the same order and cannot deadlock. Steam failures map to fixed messages: no key 503, rate limited 503, rejected key 502, no or odd answer 502.
+- **Cooldowns.** A library sync is allowed once per 60 seconds per user, a game sync once per 30 seconds per user and game (different games are never blocked by each other, so the Library's loop is unaffected). Inside the cooldown the server answers 429 `Synced a moment ago. Try again in N seconds.` with a `Retry-After: N` header, before any Steam call. The library cooldown is measured from `users.library_synced_at` and the game cooldown from `user_games.last_synced_at`, using the database's clock. A library sync that finds a private profile still stamps `library_synced_at`, so it starts the 60-second cooldown too. A game sync that finds hidden progress does not stamp the game, so it is not on cooldown. A sync that fails with a Steam error writes nothing, so it can be retried at once. These cooldowns are a courtesy limit checked before the request, not a lock: two simultaneous requests can both pass the check.
+
+## JSON API reference
+
+All requests and responses are JSON. Errors look like `{ "error": "message" }`. "Signed in" means a valid `sid` session cookie; without one the answer is 401 `Sign in required`. The only non-JSON responses are the two Steam redirects. App-wide behaviour:
+
+- A body that is not valid JSON answers 400 `Request body is not valid JSON`. Other client mistakes Express detects (a body over 1 MB, a malformed URL escape) answer their 4xx status with `Bad request`. An unknown path under `/api` answers 404 `Not found`. An unexpected server error answers 500 `Something went wrong` (details are logged on the server only).
+- A non-numeric or out-of-range id in a path answers 400 (`Invalid challenge id`, `Invalid mod id`, `Invalid app id`, and so on).
+- "Author only" and "creator only" routes check ownership on the server, in the route and again in the SQL `WHERE` clause. Answers: 403 for someone else's mod or challenge you can see (`You can only change your own mods` / `You can only change your own challenges`), 404 when it does not exist.
+- Field-level 400 messages name the field and its limit, for example `Name must be 1 to 100 characters`. The limits are listed under each group.
+
+### Auth and session
+
+| Route | Who | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET /api/health` | anyone | none | 200 `{ ok: true }` | none |
+| `GET /api/auth/steam` | anyone | none | 302 redirect to Steam; sets the `steam_state` cookie | none |
+| `GET /api/auth/steam/return` | anyone (Steam sends the browser here) | Steam's query parameters | 302 to `APP_URL/library` and a new session | a failed verification is a 302 to `APP_URL/?error=steam_login_failed`, not an error status |
+| `POST /api/auth/demo` | anyone | none | 200 `{ user }` and a new session | none |
+| `POST /api/auth/logout` | anyone | none | 200 `{ ok: true }`; clears the cookie and deletes the session if there was one | none |
+| `GET /api/me` | anyone | none | 200 `{ user }`, or `{ user: null }` when signed out (never 401) | none |
+| `POST /api/demo/reset` | signed in as the demo user | none | 200 `{ ok: true }`; restores the sample data | 401; 403 `Only the demo account can reset the sample data`; 429 `The sample data was reset less than two minutes ago. Try again shortly.` with `Retry-After` (1 to 120) |
+
+`user` is `{ id, steamId, displayName, avatarUrl, isDemo }` (`steamId` is null for the demo user). The reset runs the same code as `npm run seed` in one transaction under the seed's lock; see [Sample data](#sample-data-and-the-seed).
+
+### Steam sync and library
+
+| Route | Who | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /api/sync` | signed in, not demo | none | 200 `{ isPrivate, gameCount }` | 400 `The demo account uses sample data and cannot sync with Steam`; 429 cooldown (60 s); 503 `Steam sync is not set up on this server yet`; 502 `Steam rejected this server's API key`; 503 `Steam is rate limiting requests. Wait a minute and try again.`; 502 `Steam did not respond. Try again in a moment.` |
+| `POST /api/sync/:appId` | signed in, not demo | none | 200 `{ isPrivate, achievementCount, unlockedCount }` | the same as above (cooldown 30 s per game); 400 `Invalid app id`; 404 `That game is not in your library. Sync your library first.` |
+| `GET /api/games` | signed in | none | 200 `{ librarySyncedAt, games }`; each game has `appId, name, iconUrl, playtimeMinutes, lastSyncedAt, achievementCount, unlockedCount` (Steam games only; mods are not listed) | 401 |
+| `GET /api/games/:appId` | signed in | none | 200 `{ game, achievements, modAchievements }`; achievements carry `id, apiName, name, description, iconUrl, hidden, globalPct (null if unknown), unlocked, unlockedAt`; `modAchievements` adds `modId` and `modName` and covers every mod of this game; `game.achievementCount` and `unlockedCount` count Steam achievements only | 400 `Invalid app id`; 404 `That game is not in your library. Sync your library first.` |
 
 ### Challenges
 
-A challenge is a named, ordered list of achievements (from any game) with a quote, a difficulty and tags, made by one user. It is private until the creator sets `isPublic`.
+Visibility rule, the same for every route with a challenge id: a challenge is visible when it is public, or yours, or you joined it. One that does not exist, or is private and neither yours nor joined by you, answers 404 `Challenge not found` (a private challenge looks like it does not exist). A participant of someone else's private challenge can read it but gets 403 for changes. A public challenge shows the names of hidden achievements (as Steam's own global stats pages do).
 
-Saving a challenge's items replaces the whole list in one database transaction: the challenge row is locked (`SELECT ... FOR UPDATE`), the requested achievements are checked against your library (a mod's achievements count when you own its parent game), the old rows are deleted and the new ones inserted with `position` = index. The row lock makes two saves of the same challenge run one after the other, so they cannot collide on the unique constraints; if any check fails nothing changes.
+Input limits (checked in `server/src/challengeInput.js` for friendly messages; the database enforces the same lengths and ranges as a second line of defence): name 1 to 100 characters; quote up to 280 (default empty); `difficulty` a whole number 1 to 5 (default 3); `isPublic` true or false (default false); up to 10 tags of 1 to 30 letters, numbers or hyphens starting with a letter or number, stored lowercase without duplicates; at most 100 items, each note up to 500 characters; text containing a NUL character is refused. Which characters a tag may use, the 10-tag limit and the 100-item limit are checked only by the server code; the other limits are also database constraints.
 
-**Browsing challenges.** `GET /api/challenges` lists public challenges that contain at least one achievement, newest update first, up to 100. Filter by `tag` (case-insensitive), `appId`, `difficulty` or any combination; an empty value means no filter, unknown parameters are ignored. `joined=1` instead lists the challenges you joined (a challenge made private afterwards stays in your list; `isPublic` tells them apart). A bracket parameter such as `tag[x]=a` is treated as an unknown parameter and ignored. `unlockedCount`, `joined` and `completedAt` are always your own.
+| Route | Who | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /api/challenges` | signed in | `{ name, quote?, difficulty?, isPublic?, tags? }` | 201 `{ challenge }` | 400 field messages |
+| `GET /api/challenges` | signed in | query `tag`, `appId`, `difficulty` (1 to 5), `joined=1` (all optional) | 200 `{ challenges }`: public challenges with at least one item, or with `joined=1` the challenges you joined (even private or empty). Each has `id, name, quote, difficulty, isPublic, tags, gameNames, creatorName, isOwner, itemCount, unlockedCount, participantCount, joined, completedAt, updatedAt`; newest update first, at most 100 | 400 `Invalid filter` (a repeated parameter), `Invalid tag`, `Invalid app id`, `Invalid difficulty`, `Invalid joined filter`. An empty value means no filter; unknown parameters are ignored |
+| `GET /api/challenges/filters` | signed in | none | 200 `{ tags: [{ tag, count }], games: [{ appId, name, count }] }` from public non-empty challenges (up to 50 tags, most used first; Steam games by name; a mod's achievements count toward its parent game) | none |
+| `GET /api/challenges/mine` | signed in | none | 200 `{ challenges }` (`id, name, quote, difficulty, isPublic, tags, itemCount, updatedAt`), most recently updated first | none |
+| `GET /api/challenges/:id` | signed in, if visible | none | 200 `{ challenge }`: the fields above plus `creatorName, isOwner, createdAt, joined, joinedAt, completedAt, unlockedCount, itemCount, participantCount` and ordered `items` (`achievementId, position, note, name, description, iconUrl, hidden, globalPct, unlocked, gameName, gameAppId, gameIconUrl, inLibrary`). `unlockedCount`, `joined` and `completedAt` are always your own | 400 `Invalid challenge id`; 404 `Challenge not found` |
+| `PATCH /api/challenges/:id` | creator | any of `name, quote, difficulty, isPublic, tags` (sending `tags` replaces the whole list) | 200 `{ challenge }` | 400 `Nothing to update` or field messages; 403; 404 |
+| `PUT /api/challenges/:id/items` | creator | `{ items: [{ achievementId, note? }] }`: replaces the whole ordered list (array order is the order; `[]` clears it) | 200 `{ challenge }` | 400 `items must be a list`, `A challenge can have at most 100 achievements`, `Each item needs a valid achievementId`, `Notes must be 500 characters or fewer`, `An achievement can only appear once in a challenge`, `Every achievement must come from a game in your library`; 403; 404 |
+| `POST /api/challenges/:id/join` | signed in, if visible | none | 200 `{ challenge }` with `joined: true`; joining twice changes nothing | 400; 404 |
+| `DELETE /api/challenges/:id/join` | signed in | none | 200 `{ ok: true }`; removes only your own participation, also fine if you never joined | 400 |
+| `DELETE /api/challenges/:id` | creator | none | 200 `{ ok: true }`; items, tags and participants go with it | 400; 403; 404 |
 
-Visibility rule, the same for every route with a challenge id: a challenge is visible when it is public, or yours, or you joined it. One that does not exist, or is private and neither yours nor joined by you, answers 404 "Challenge not found" (it looks like it does not exist). A participant of someone else's private challenge can read it (200) but gets 403 for changes. Any challenge of someone else that you can see can be read, but changing or deleting it answers 403 "You can only change your own challenges". The demo user can create and edit challenges like anyone else, but the demo account is shared by everyone who uses it. A public challenge shows the names of hidden achievements (as Steam's own global stats pages do).
+### Mods, keys and link tokens
 
-Input limits (checked first in `server/src/challengeInput.js` for friendly messages): name 1 to 100 characters; quote up to 280 (default empty); difficulty a whole number 1 to 5 (default 3); `isPublic` true or false (default false); up to 10 tags, each 1 to 30 characters of letters, numbers and hyphens starting with a letter or number, stored lowercase without duplicates; at most 100 items, each with a note of up to 500 characters. Text containing a NUL character is rejected. A request body can be up to 1 MB.
+A mod is a row in `mods` plus its own row in `games` (`kind = 'mod'`, `parent_game_id` = the Steam game it modifies); its name lives in `games.name`. Its achievements are ordinary `achievements` rows with `source = 'mod'` on that games row, so challenges and progress treat them like Steam ones. A mod belongs to a Steam game in its author's library, chosen at creation and never changed. Every signed-in user can read every mod (players need that to link one); only the author can change it.
 
-Which rules the database also enforces and which only the server code checks:
-- Database constraints too: name, quote and note lengths, the difficulty range (1 to 5), tag length (1 to 30) and lowercase, and one row per achievement per challenge.
-- Server code only: which characters a tag may contain, the 10-tag limit and the 100-item limit.
+Limits: 10 mods per author; 100 achievements per mod; 5 active keys per mod. Text limits (values are trimmed): mod name 1 to 100 characters, mod description up to 1000, achievement `apiName` 1 to 64 letters, numbers, `_`, `.` or `-` (unique within its mod, case matters, cannot change), achievement name 1 to 100, achievement description up to 500, key label up to 50. A hidden achievement's description is shown only to the author and to players who unlocked it; everyone else gets an empty string.
 
-### Mods
+| Route | Who | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /api/mods` | signed in | `{ name, parentAppId, description? }` | 201 `{ mod }` | 400 field messages, 400 `Pick a game from your library` (the game must be a Steam game in your library); 409 `You can have at most 10 mods` |
+| `GET /api/mods` | signed in | none | 200 `{ mods }` (`id, name, description, authorName, isOwner, linked, parentGame, achievementCount, createdAt`), yours first, then by name, at most 100 | none |
+| `GET /api/mods/:id` | signed in | none | 200 `{ mod }` with `parentGame`, `parentInLibrary`, `achievements` (with your own `unlocked` and `unlockedAt`), your active `linkToken` (`{ id, createdAt }` or null) and, for the author only, `keys` | 400 `Invalid mod id`; 404 `Mod not found` |
+| `PATCH /api/mods/:id` | author | `name` and/or `description` | 200 `{ mod }` | 400 `A mod's game cannot be changed` if `parentAppId` is sent, or field messages; 403; 404 |
+| `DELETE /api/mods/:id` | author | none | 200 `{ ok: true }`; achievements, keys, tokens and unlocks go with it | 403; 404; 409 while any challenge (possibly another player's) uses one of its achievements: `This mod's achievements are used in N challenge(s), which may belong to other players, so it cannot be deleted. Revoke its keys to retire it.` |
+| `POST /api/mods/:id/achievements` | author | `{ apiName, name, description?, hidden? }` | 201 `{ achievement }` | 400 field messages; 403; 404; 409 `A mod can have at most 100 achievements` or `This mod already has an achievement with that API name` |
+| `PATCH /api/mods/:id/achievements/:achievementId` | author | `name`, `description`, `hidden` | 200 `{ achievement }` | 400 `An achievement's API name cannot be changed` if `apiName` is sent, or field messages; 403; 404 `Achievement not found` (including an achievement of a different mod) |
+| `DELETE /api/mods/:id/achievements/:achievementId` | author | none | 200 `{ ok: true }`; its unlocks go with it | 403; 404; 409 `This achievement is used in N challenge(s), which may belong to other players, so it cannot be deleted.` |
+| `POST /api/mods/:id/keys` | author | `{ label? }` | 201 `{ key, plaintext }` with `Cache-Control: no-store`; the plaintext is shown only now. `key` is `{ id, prefix, label, createdAt, lastUsedAt, revokedAt }` | 400 `Label must be 50 characters or fewer`; 403; 404; 409 `A mod can have at most 5 active keys. Revoke one first.` |
+| `DELETE /api/mods/:id/keys/:keyId` | author | none | 200 `{ key }` with `revokedAt` set (a second call keeps the first time) | 400 `Invalid key id`; 403; 404 `Key not found` |
+| `POST /api/link-tokens` | signed in | `{ modId }` | 201 `{ linkToken, plaintext }` with `no-store`; works for any mod and revokes your previous token for that mod | 400 `Invalid mod id`; 404 `Mod not found` |
+| `GET /api/link-tokens` | signed in | none | 200 `{ linkTokens }` (`id, modId, modName, createdAt`), your active tokens, newest first | none |
+| `DELETE /api/link-tokens/:id` | signed in | none | 200 `{ ok: true }` (also when already revoked); only your own tokens match | 400 `Invalid link token id`; 404 `Link token not found` |
 
-A mod is a row in `mods` plus its own row in `games` (`kind = 'mod'`, `parent_game_id` = the Steam game it modifies); the mod's name lives in `games.name`. Its custom achievements are ordinary `achievements` rows with `source = 'mod'` on that games row, so challenges and progress work for them like for Steam ones. A mod belongs to a Steam game in its author's library, chosen at creation and never changed.
+### Public mod API
 
-Every signed-in user can read every mod (players need that to link one); only the author can change or delete it (403 otherwise, and an achievement id of a different mod answers 404). Limits: 10 mods per author, 100 achievements per mod, and an achievement's `apiName` (letters, numbers, `_`, `.`, `-`, up to 64) is unique within its mod and cannot change. Text limits (names and descriptions are trimmed): mod name 1 to 100 characters, mod description up to 1000, API name up to 64 (pattern above), achievement name 1 to 100, achievement description up to 500. A mod or achievement that any challenge uses cannot be deleted: the API answers 409 with the number of challenges ("...used in N challenge(s), which may belong to other players, so it cannot be deleted"). Another player's challenge can therefore block a delete, and the author retires a mod by revoking its keys instead. A hidden achievement's description is shown only to the author and to players who unlocked it; everyone else gets an empty string. The Game Detail page lists a game's mod achievements in a "Mod achievements" section grouped by mod, and the challenge editor's picker shows them after the Steam ones with a "Mod: name" badge, so a challenge can mix Steam and mod achievements. Browsing challenges by game also finds challenges that use that game's mod achievements, and the game filter counts them. Known limit: a game whose only achievements are mod achievements does not appear in the picker's game list (it lists games with synced Steam achievements).
+These two routes use no session; they are described in full in the next section.
 
-### Mod pages
+| Route | Who | Success | Errors |
+| --- | --- | --- | --- |
+| `POST /api/v1/unlock` | a mod (key + link token headers) | 200 `{ achievement: { apiName, name }, newlyUnlocked, unlockedAt }` | 400 `Send { "achievement": "<API name>" }`; 401 `Missing or invalid API key` / `Missing or invalid link token`; 404 `This mod has no achievement with that API name`; 405 `Method not allowed` (with `Allow: POST`) for other methods; 429 |
+| `GET /api/v1/status` | a mod (key + link token headers) | 200 `{ mod: { id, name }, player: { displayName }, achievements: [{ apiName, name, unlocked, unlockedAt }] }` | 401; 405 (with `Allow: GET`) for other methods; 429 |
 
-**Mods** (`/mods`, in the header nav) lists the mods you registered under "My mods" and everyone else's under "All mods": name (a link), parent game, author, achievement count, description and a "Linked" badge when you have an active link token. **Register a mod** (`/mods/new`) takes a name, a description and a game from your library (sync your library first; the demo account uses the sample games from `npm run seed`). The **mod page** (`/mods/:id`) shows the description, a note when you do not own the parent game, the mod's achievements (hidden ones keep their description secret), and the link token panel.
+## Mod Achievement API (for mod authors)
 
-To link a mod as a player: open the mod page, press **Generate link token**, press **Copy** and paste the token into the mod's settings. The token is shown once, until you press **Done**; **Generate a new one** replaces it (the old one stops working) and **Revoke** disables it. After a change the page refreshes quietly in the background, so the token you are looking at stays on screen; if that background refresh fails, what is on screen is kept.
+Two endpoints let a mod report unlocks for a player. They do not use the website session. Each request carries two secrets in headers:
 
-### Mod Dashboard
+- `Authorization: Bearer modkey_...`: an API key created on the Mod dashboard. It says *which mod* is calling.
+- `X-Link-Token: link_...`: a token the *player* generates on the mod's page and pastes into the mod's settings. It says *which player*. A token issued for a different mod is refused.
 
-On your own mod's page (`/mods/:id`) an extra **Mod dashboard** appears; other players never see it and it sends no requests for them.
-
-1. Register a mod (`/mods/new`), then open it from "My mods".
-2. **Save details** changes the name and description (disabled until something changed). **Delete mod** asks first; it answers with the server's message if a challenge still uses one of its achievements.
-3. Under **Achievements (N of 100)** use **Add achievement**: an API name (the id your mod sends; it cannot be changed later), a name, a description and a Hidden checkbox. **Edit** changes everything except the API name (one row at a time); **Delete** asks first and is refused while a challenge uses the achievement.
-4. Under **API keys** press **Create key**, copy the key and press **Done** (it is shown once). A mod can have 5 active keys; **Revoke** (with a confirm) frees a slot. Revoked keys stay in the list.
-
-The **Test console** (next section) lets you send an unlock with one of these keys and a link token and see the result, before wiring the key into your real mod.
-
-### Mod Test Console
-
-The page `/console` (nav link "Test console") plays the part of a game mod, so the mod features can be tried without installing one. It calls the public API (`/api/v1/unlock` and `/api/v1/status`) from the browser with only the two headers and no session cookie. `/console?mod=<id>` preselects a mod; the mod page links to it.
-
-Walkthrough for graders:
-
-1. Click "Try the demo account" (after `npm run seed`), then open **Mods** and the sample mod you own, "Deep Embers".
-2. Press **Open the test console for this mod**. Step 1 shows the mod already chosen.
-3. Step 2: press **Create a key for me** (it first revokes this mod's earlier keys labelled `Test console`, so repeated use never fills the 5-key limit). Step 3: press **Generate a link token for me**. Both fill password-type inputs; the secrets exist only in the page's memory (never the URL, local storage, the log or the curl text).
-4. Step 4: choose the achievement `lava_walker` and press **Send unlock**. The log shows the call as a `curl` command (with `$MOD_KEY` and `$LINK_TOKEN` placeholders), `200 OK` and the JSON answer with `newlyUnlocked: true`.
-5. Press **Send unlock** again: still 200, now `newlyUnlocked: false`. Type a made-up name under "Other API name" to see a 404, or **Get status** to list the mod's achievements.
-6. Open **Challenges**, then "Deep Embers Run" (the demo user has joined it): it is now complete.
-
-The completing unlock works once per seed on the shared demo account: after someone has unlocked `lava_walker`, the console answers `newlyUnlocked: false` and says "Already unlocked". To try a fresh unlock, add a new achievement to the mod on its page, put it in a challenge of your own (or any challenge you can edit), join that challenge, then unlock the new achievement from the console. Running `npm run seed` again also resets everything.
-
-Changing the mod clears the key, the token and the log. The log keeps the newest 20 calls. The demo account is shared, so if a key or token stops working, someone else replaced it: create a new one. Earlier visitors may already have unlocked the sample achievements. Pasted keys and tokens are trimmed before they are sent. The console only creates keys for mods you own; to run the logged curl commands yourself, create a key on the mod page, where it can be copied. A mod can have 5 active keys; at the limit the console shows the server's message and a link to the mod page to revoke one.
-
-### Keys and link tokens
-
-A mod API key (`modkey_...`) lets the mod's own code prove which mod it is; a player link token (`link_...`) lets that mod's code name one player. The public API that uses them is described under "Mod Achievement API".
-
-Both are `kind_` plus 32 random URL-safe characters (24 bytes from `crypto.randomBytes`, 192 bits). The server stores only the SHA-256 hash (`key_hash`, `token_hash`) and a short prefix for keys so the author can tell them apart. SHA-256 is enough because the secrets are long and random, so there is nothing to guess; a slow hash is for human-chosen passwords. The plaintext is returned once, by the request that creates it (with `Cache-Control: no-store`), and can never be shown again. No response contains a hash.
-
-Revoking sets `revoked_at` (the row stays; a second revoke keeps the first time). A mod has at most 5 active keys, and only its author sees or manages them. A player has one active link token per mod: creating a new one revokes the old one in the same transaction. Creating a key, a link token or a mod achievement first takes a row lock on the mod (`SELECT ... FOR UPDATE`), so simultaneous requests run one after the other: there is exactly one active token per player and mod, and the 5-key and 100-achievement limits hold even for simultaneous requests. Revoked rows are kept. (The 10-mods-per-author limit has no lock: simultaneous requests can exceed it, which is harmless.)
-
-### Mod Achievement API
-
-For mod authors. Two endpoints let a mod report unlocks for a player. They do not use the website session; each request carries two secrets in headers: `Authorization: Bearer modkey_...` (an API key from the Mod Dashboard) and `X-Link-Token: link_...` (the player's link token for this mod). The key says which mod is calling, the token says which player. A token issued for another mod is refused.
-
-| Call | Success | Errors |
-|---|---|---|
-| `POST /api/v1/unlock` with body `{ "achievement": "<apiName>" }` | 200 `{ "achievement": { "apiName", "name" }, "newlyUnlocked": true or false, "unlockedAt" }` | 400 `Send { "achievement": "<API name>" }` (the body is not an object, or `achievement` is not an API name: 1 to 64 letters, numbers, `_`, `.` or `-`; a body that is not valid JSON at all, including a bare `null`, gets the app-wide 400 `Request body is not valid JSON`); 401 `Missing or invalid API key`; 401 `Missing or invalid link token`; 404 `This mod has no achievement with that API name`; 429 |
-| `GET /api/v1/status` | 200 `{ "mod": { "id", "name" }, "player": { "displayName" }, "achievements": [{ "apiName", "name", "unlocked", "unlockedAt" }] }` in creation order | 401 (both messages as above); 429 |
-
-- **Achievement format.** `achievement` must be a string of 1 to 64 letters, numbers, `_`, `.` and `-` (the same rule as when an author creates the API name, and case matters). Anything else is 400, because such a name can never exist.
-- **Keys and tokens.** A missing, malformed, unknown or revoked key is the same 401, and so is a missing, malformed, unknown, revoked or other-mod token. A key can only unlock achievements of its own mod: a Steam achievement's name or another mod's name answers 404. Descriptions are never returned.
-- **Rate limit.** 60 requests per minute per API key (fixed window). Every request that presents a valid key counts, even if it then fails (a bad token, a bad body). The key's `last_used_at` means "last presented": it is set as soon as a valid key arrives, even when the request then fails. Over the limit the answer is 429 `Too many requests. Try again in N seconds.` with a `Retry-After: N` header. The count is kept in the `api_rate_limits` table, so it holds across serverless instances.
-- **Idempotent.** Unlocking again changes nothing: the answer is 200 with `newlyUnlocked: false` and the original `unlockedAt`. Two simultaneous unlocks leave one row, and unlocks for one player are processed one at a time (see Progress and completion). A new unlock also completes any challenge the player has now finished. The player does not need to own the parent game.
-- **Caching.** Every response, errors included, carries `Cache-Control: no-store`.
-- **No CORS.** The API sends no CORS headers, so a web page on another origin cannot call it from a browser; native mods and the same-origin Test Console are unaffected.
-- **Known limits.** The 60 per minute budget is per key, and a key ships inside the mod, so all of a mod's players share it and anyone who extracts the key can use it up. Requests with an unknown or revoked key are not rate limited (each costs one hash and one indexed lookup).
-
-The curl examples use bash syntax (on Windows PowerShell, use Git Bash or adapt the quoting).
+Both secrets are `modkey_` or `link_` followed by 32 random URL-safe characters (24 bytes from `crypto.randomBytes`, 192 bits). The server stores only the SHA-256 hash (plus a short prefix for keys so an author can tell them apart). A fast hash is enough here because the secrets are long and random, so there is nothing to guess; slow hashes exist for human-chosen passwords. The plaintext is returned once, by the request that creates it, and never again; no response contains a hash. Revoking sets `revoked_at` and the row stays. A player has one active link token per mod: creating a new one revokes the old one in the same transaction.
 
 ```
-curl -X POST https://YOUR-APP.vercel.app/api/v1/unlock \
+curl -X POST https://group-achievements.vercel.app/api/v1/unlock \
   -H "Authorization: Bearer modkey_YOUR_KEY" \
   -H "X-Link-Token: link_YOUR_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"achievement":"FIRST_JUMP"}'
 
-curl https://YOUR-APP.vercel.app/api/v1/status \
+curl https://group-achievements.vercel.app/api/v1/status \
   -H "Authorization: Bearer modkey_YOUR_KEY" \
   -H "X-Link-Token: link_YOUR_TOKEN"
 ```
 
-### Progress and completion
+These use bash syntax with `\` line continuations. In Windows PowerShell write each command on one line, call `curl.exe` (plain `curl` is an alias for another command) and escape the quotes inside the body: `-d '{\"achievement\":\"FIRST_JUMP\"}'`; or use Git Bash.
 
-Progress is never stored: it is computed on every read by joining a challenge's items with your own unlocks (`unlockedCount` of `itemCount`). Only the moment of completion is stored, in `challenge_participants.completed_at`. It is stamped by one SQL statement (`server/src/completions.js`) that runs after a game sync (once the unlocks are saved), after you join, and after the creator saves a new item list. A challenge is complete when it has at least one item and you have unlocked every item; an empty challenge is never complete, and an already stamped time is never overwritten. When the creator saves a new item list, `completed_at` is cleared only for participants who are no longer complete (`clearStaleCompletions`, in the same file) and stamped for those who now are; a participant who still has everything keeps their original completion time, so a note-only save changes nothing. Anyone can see and join a public challenge; a private one is visible to its creator and to people who joined it before it was made private. Joining does not require owning the games.
+- **Achievement format.** `achievement` must be a string of 1 to 64 letters, numbers, `_`, `.` or `-` (the same rule as when an author creates the API name; case matters). Anything else is 400, because such a name can never exist. A body that is not valid JSON at all, including a bare `null`, gets the app-wide 400 `Request body is not valid JSON`.
+- **Keys and tokens.** A missing, malformed, unknown or revoked key is one 401 (`Missing or invalid API key`); a missing, malformed, unknown, revoked or other-mod token is another (`Missing or invalid link token`). A key can only unlock achievements of its own mod: a Steam achievement's name or another mod's name answers 404. Descriptions are never returned.
+- **Order of checks.** Key, then rate limit, then token, so guessing tokens is rate limited too.
+- **Rate limit.** 60 requests per minute per API key (a fixed window; the minute starts at the first request). Every request that presents a valid, unrevoked key counts, even if it then fails on a bad token or body. Over the limit the answer is 429 `Too many requests. Try again in N seconds.` with a `Retry-After: N` header. The count is kept in `api_rate_limits`, so it holds across serverless instances. A key's `last_used_at` is set as soon as a valid key arrives, so it means "last presented".
+- **Idempotent.** Unlocking again changes nothing: the answer is 200 with `newlyUnlocked: false` and the original `unlockedAt`. Two simultaneous unlocks leave one row. A new unlock also completes any challenge the player has now finished. The player does not need to own the parent game. Unlocks for one player run one at a time (the transaction first locks that player's `users` row), so two simultaneous unlocks cannot both miss a completion.
+- **Method and caching.** Other methods on the two paths answer 405 `Method not allowed` with an `Allow` header. Every response under `/api/v1`, errors included, carries `Cache-Control: no-store`. These routes are mounted before the session loader, so a mod request never does a session lookup.
+- **No CORS.** The API sends no CORS headers, so a web page on another origin cannot call it from a browser (CORS is the browser rule that blocks such calls unless the server opts in). Native mods and the same-origin Test Console are unaffected.
 
-**Unlocks through the mod API.** Unlocks for one player are processed one at a time (each unlock first locks that player's `users` row), so two simultaneous unlocks cannot both miss a completion.
+## Sample data and the seed
 
-**Known limitation.** Completion is stamped by three callers (a game sync, joining, saving an item list) that run in separate transactions under READ COMMITTED. If a creator saves a new item list in the same few milliseconds that a participant's sync or join completes the old one, that participant can be left marked complete for a list they have not finished (it is corrected the next time the list is saved); the opposite overlap can delay a stamp until the participant's next sync. Taking a lock on the challenge row inside the stamp would close it; it was left out to keep the code simple.
+`npm run seed` fills the demo account with a fictional sample world so every feature can be tried without a Steam library. Everything is made up:
 
-## Schema
+- four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit"; Steam app ids 2000000001 to 2000000004, far above any real app id);
+- three sample users with SteamIDs made of zeros and a final digit (Sample Author, Sample Player, Sample Rival);
+- two mods: Deep Embers (owned by the demo user, with an active and a revoked API key) and Night Shift (owned by Sample Author). No link tokens are seeded and the key plaintexts are thrown away, so nothing secret exists; the Test console makes fresh ones;
+- seven challenges (six public, one private), with joins by the demo user and the sample users.
 
-Defined in `server/migrations/001_initial_schema.sql`, amended by `002_source_integrity_and_sync_columns.sql`; `003_api_rate_limits.sql` adds the rate-limit table.
+It also covers edge cases on purpose: hidden achievements (a Steam one with no description, a mod one whose description the demo user cannot read until unlocking it) and an achievement rarer than 0.1%. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` through `POST /api/v1/unlock` and it completes. Dates are computed from the current time, so the data always looks recent. The data itself is in `server/src/seedData.js`; the SQL that loads it is in `server/src/seed.js`. Completion times are never written by hand: the seed runs the same completion statement the app uses.
 
-- `users`: Steam accounts and the one demo account. `steam_id` unique, 17 digits; only the demo user may lack one. `library_synced_at` is when the owned-games list was last fetched from Steam (NULL = never).
-- `sessions`: server-side login sessions. Primary key is a hash of the cookie id; cascades with the user.
-- `games`: Steam games and mod games (`kind`). A steam game needs `steam_appid`; a mod game needs `parent_game_id`.
-- `mods`: a mod and its author; one-to-one with its `games` row (`game_id` unique).
-- `api_keys`: mod API keys, stored as a unique SHA-256 hash; `revoked_at` revokes.
-- `link_tokens`: tokens linking a player to a mod, hashed and revocable.
-- `api_rate_limits`: one row per API key (`key_id`, cascades with the key): the start of the current one-minute window and the requests counted in it.
-- `achievements`: Steam and mod achievements together. `source` is `steam` or `mod`; unique on (`game_id`, `api_name`). `source` must match the game's `kind`, enforced by a composite foreign key (`game_id`, `source`) to `games (id, kind)`. `global_pct` has three decimals.
-- `user_games`: games a user owns, with playtime (>= 0). Primary key (`user_id`, `game_id`).
-- `user_achievements`: unlocks. Primary key (`user_id`, `achievement_id`), so repeat unlocks are no-ops with `ON CONFLICT DO NOTHING`. `unlocked_at` NULL means unlocked, time unknown.
-- `challenges`: a user's challenge. Difficulty 1-5, quote up to 280 characters.
-- `challenge_items`: achievements in a challenge, ordered by `position`. Unique per achievement and per position (position check is deferred so reorders can swap).
-- `challenge_tags`: lowercase tags, 1-30 characters.
-- `challenge_participants`: who joined a challenge; `completed_at` set on completion.
+**What a seed or reset removes.** It deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins and link tokens, then recreates them. Real users keep their accounts, games and own challenges, but a re-seed removes some of their data: their joins and completions in the sample challenges (those challenges are deleted), their link tokens for the sample mods and their unlocks of those mods' achievements (the mods are deleted), and any of their own challenge items that point at a sample achievement (a challenge left with no items is no longer complete for anyone).
 
-### Migrations
+**One transaction.** The seed is one transaction: if it fails, nothing changes and it can be run again. A Postgres advisory lock (an application-chosen number, here 2610, that a transaction can take so others asking for it wait) is held until commit or rollback, so two seeds or resets cannot interleave. It does not lock the other tables, so it can lose a race with live traffic (for example a player joining a sample challenge at that moment); running it again fixes that.
 
-Migrations are numbered `.sql` files in `server/migrations/`. `npm run migrate` applies each new one in a transaction and records it in `schema_migrations`. Never edit a migration after it has run; add a new numbered file instead. Applied so far: 001 (initial schema), 002 (source integrity and sync columns), 003 (API rate limits).
+**Target check.** `npm run seed` prints which database it is about to change (`Seeding database "name" on host...`; never the user or password). If the host is not `localhost`, `127.0.0.1` or `::1`, it refuses with exit code 1 unless `SEED_ALLOW_REMOTE=1` is set. It also refuses a URL with a `host` or `hostaddr` query parameter, because `pg` lets those override the host the check looked at. The check is in `server/src/seedTarget.js`.
+
+**The reset button.** `POST /api/demo/reset` runs the same seed from the website, for the signed-in demo user only (403 for anyone else). Because the demo account is shared, any visitor signed in to it can trigger a reset, at most once every two minutes. The cooldown is measured from the demo user's `library_synced_at`, which the seed sets to the current time; the check and the seed run in one transaction under the seed's advisory lock, so two people pressing the button at once give one reset and one 429, never two resets. A reset removes exactly what a re-seed removes (see above), including real users' joins and completions in sample challenges and their link tokens for and unlocks of the sample mods. It signs nobody out. A reset running at the same moment as a demo-account unlock (for example from the Test console) can make one of the two fail with a server error; retrying works.
+
+## Testing
+
+```
+npm test
+```
+
+runs the server tests, then the client tests. It needs the `groupachievements_test` database from the quick start and `TEST_DATABASE_URL` in `.env`.
+
+- **Server** (`server/test/`, Node's built-in test runner, one file at a time): each test file wipes the test database (`DROP SCHEMA public CASCADE`) and rebuilds it by running the real migrations, then calls the real Express app over HTTP. That is why `TEST_DATABASE_URL` must end in `_test`: the runner refuses anything else. Steam is replaced by a fake Steam server (`server/test/steamFixtures.js`) that is passed into the app, so no test calls the real Steam. Covered: sign-in and sessions (including the OpenID checks), the demo reset, sync and its cooldowns, games, challenges (create, edit, items, browse filters, join, completion), mods, keys and link tokens, the public mod API (including the rate limit and 405s), the seed and its target check, the migration runner, and the schema constraints.
+- **Client** (`client/test/`, the same runner): only the pure logic, such as sorting, filtering, formatting, query-string building, grouping and the page load-state rules. No database is needed.
+- **Not covered:** there are no browser, component or end-to-end tests. The UI's behaviour was checked by reading the code and by calling the API, not by automated tests.
+- **Steam sync against real Steam** has only been exercised against the fake Steam server in the tests. No `STEAM_API_KEY` is configured on the live site yet, so Steam sync there answers 503.
 
 ## Deployment
 
@@ -260,7 +356,7 @@ Live at https://group-achievements.vercel.app (one Vercel project, `group-achiev
 
 ### How it is laid out on Vercel
 
-The project uses Vercel **Services** (a beta feature). `vercel.json` declares two services in one project, plus routing rules:
+The project uses Vercel **Services** (a feature that deploys more than one app from one project). `vercel.json` declares two services plus routing rules:
 
 ```json
 "services": {
@@ -274,52 +370,80 @@ The project uses Vercel **Services** (a beta feature). `vercel.json` declares tw
 ]
 ```
 
-- `client` is the Vite build of the React SPA. `server` is the Express app; `server/index.js` default-exports it and Vercel runs it as a serverless function.
+- `client` is the Vite build of the React app. `server` is the Express app; `server/index.js` default-exports it and Vercel runs it as a serverless function. Locally, `server/dev.js` imports the same app and calls `listen`.
 - `/api/*` goes to `server`; everything else goes to `client`. The Express app receives the original path (`/api/health`, not `/health`), which is why its routes are mounted under `/api`.
-- The `client` service rewrites every path to `/index.html`. Without that, opening a deep link like `/library` would 404, because no such file exists; with it the SPA loads and React Router takes over.
+- The `client` service rewrites every path to `/index.html`. Without that, opening a deep link such as `/library` would 404 because no such file exists; with it the app loads and React Router takes over.
+- The server keeps one `pg` connection pool at module level (a small `max` of 5 per instance), so a warm serverless instance reuses connections.
 
 ### Database
 
-Postgres on Neon (`group-achievements-db`, free plan), created through the Vercel Marketplace Neon integration and connected to the project. The integration sets `DATABASE_URL` (the **pooled** string, host contains `-pooler`) and `DATABASE_URL_UNPOOLED` (the direct connection). The app uses the pooled one, because many short-lived serverless instances would otherwise exhaust Postgres connections. The direct one is used only for migrations.
+Postgres on Neon, created through the Vercel Marketplace Neon integration and connected to the project. The integration sets `DATABASE_URL` (the **pooled** string, host contains `-pooler`) and `DATABASE_URL_UNPOOLED` (the direct connection). The app uses the pooled one, because many short-lived serverless instances would otherwise exhaust Postgres's connection limit. The direct one is used only from your machine for migrations and seeding.
 
 ### Production environment variables
 
 | Name | Comes from | Used for |
 | --- | --- | --- |
 | `DATABASE_URL` | Neon integration (pooled) | The app's database connection |
-| `DATABASE_URL_UNPOOLED` | Neon integration (direct) | Running migrations |
+| `DATABASE_URL_UNPOOLED` | Neon integration (direct) | Running migrations and the seed from your machine |
 | `SESSION_SECRET` | Set by hand (random 32 bytes, hex) | Session security |
-| `APP_URL` | Set by hand (the live URL) | Steam `return_to` and the post-login redirect |
-| `STEAM_API_KEY` | Set by hand (https://steamcommunity.com/dev/apikey) | Steam sync; set it in `.env` locally and in the Vercel project for production |
+| `APP_URL` | Set by hand (the live URL) | Steam `return_to`, the post-login redirect, the `Secure` cookie flag |
+| `STEAM_API_KEY` | Set by hand (https://steamcommunity.com/dev/apikey) | Steam sync. Not configured in production yet, so sync there answers 503 |
 
 ### Running migrations against production
 
-Migrations do not run on deploy. Run them from your machine against the direct connection. Migrations 001, 002 and 003 are applied in production, and production has been seeded with the sample data.
+Migrations do not run on deploy; run them from your machine against the direct connection. Production has migrations 001, 002 and 003 applied and has been seeded with the sample data. PowerShell:
 
 ```powershell
 vercel env pull .vercel/.env.production.local --environment=production
-# Copy the value of DATABASE_URL_UNPOOLED from that file, then set it for this one command only:
+# Copy the value of DATABASE_URL_UNPOOLED from that file (do not paste it anywhere else), then set it for this one command only:
 $env:DATABASE_URL = "<value of DATABASE_URL_UNPOOLED>"; npm run migrate; Remove-Item Env:DATABASE_URL
 ```
 
-Do not leave `DATABASE_URL` set in your shell, or later local runs would hit production. `.vercel/` is git-ignored.
-
+In bash: `DATABASE_URL="<value of DATABASE_URL_UNPOOLED>" npm run migrate`. Do not leave `DATABASE_URL` set in your shell, or later local runs would hit production. `.vercel/` is git-ignored.
 ### Seeding production
 
-To load the sample data on the live site, use the same pattern: the direct (unpooled) connection, set for this one command only, plus the flag that confirms a remote target. The order is: migrate, deploy, seed (the seed needs the current schema, and the app code that reads the sample data should be live).
+To load or restore the sample data on the live site from your machine, use the direct connection, set for this one command only, plus the flag that confirms a remote target. The order is: migrate, deploy, seed (the seed needs the current schema, and the app code that reads the sample data should be live). PowerShell:
 
 ```powershell
 $env:DATABASE_URL = "<value of DATABASE_URL_UNPOOLED>"; $env:SEED_ALLOW_REMOTE = "1"; npm run seed; Remove-Item Env:DATABASE_URL; Remove-Item Env:SEED_ALLOW_REMOTE
 ```
 
-The command prints the database name and host before it changes anything; check them. It deletes and recreates the sample world and resets the demo account (see "Sample data" for what a re-seed removes from real users' data).
+Bash: `DATABASE_URL="<...>" SEED_ALLOW_REMOTE=1 npm run seed`. The command prints the database name and host before it changes anything; check them. See [Sample data](#sample-data-and-the-seed) for what a seed removes from real users' data. (The **Reset sample data** button on the live site does the same work without any command.)
 
 ### Deploying
 
-From the repo root run `vercel deploy --prod` (CLI v68 was used, via `npx vercel@latest`). The GitHub repository is not connected to the Vercel project, so pushing to GitHub does not deploy.
+From the repository root, run `vercel deploy --prod` (a recent Vercel CLI is needed for Services; with no global install use `npx vercel@latest deploy --prod`). Deploys are started by hand: pushing to GitHub does not deploy unless the repository is connected to the Vercel project.
 
 ### Caveats
 
-- Steam sign-in only works on the production URL: `APP_URL` points there, so a preview deployment would redirect to production.
+- Steam sign-in works only on the production URL: `APP_URL` points there, so a preview deployment would redirect to production.
 - `server/src/env.js` throws `APP_URL is not set` when `VERCEL` is set and `APP_URL` is missing. `vercel dev` and files written by `vercel env pull` set `VERCEL=1`, so local runs that load such a file need `APP_URL` too. Normal local development with the root `.env` is unaffected.
-- `pg` prints a warning that `sslmode=require` is treated as `verify-full` when connecting to Neon. It is informational.
+
+## Design decisions and known limitations
+
+**Design decisions**
+
+- **Raw SQL, constraints in the database.** No ORM; every statement is a fixed parameterized string, so values are never pasted into SQL. The rules that matter (one unlock per user and achievement, a mod achievement cannot sit on a Steam game, no repeated challenge items) are constraints Postgres enforces, with server checks in front for friendly messages.
+- **One `achievements` table** for Steam and mod achievements, so one challenge can mix them and one completion query serves both.
+- **Sessions and secrets in Postgres.** Serverless instances share nothing in memory, so sessions and the rate-limit counter live in tables. Secrets (session ids, API keys, link tokens) are random, only hashed forms are stored, and plaintext is shown once.
+- **Steam OpenID by hand**, verified with `check_authentication`, a strict `claimed_id` pattern, and a per-login `state` cookie. The SteamID is never taken from the client.
+- **Progress computed, completion stored.** Counting on read can never drift from the data; only the completion moment is stored, because "when" cannot be recomputed.
+- **One game per sync request,** because of serverless time limits; the browser drives the loop.
+- **Demo account and seed** so the whole app can be graded without Steam or a public profile.
+
+**Known limitations** (all deliberate or accepted, and true of the current code)
+
+- **Mod unlocks are trust-based.** A key shipped inside a mod can be extracted by players, so a determined player could unlock a mod's achievements without playing. Per-mod keys, per-player tokens, the rate limit and revocable keys reduce abuse but cannot prevent it.
+- **The rate limit is shared.** The 60 per minute budget is per key, and a key ships inside the mod, so all of a mod's players share it and anyone who extracts the key can use it up. Requests with an unknown or revoked key are not rate limited (each costs one hash and one indexed lookup).
+- **The demo account is shared.** Every visitor signed in as the demo user acts on the same data: any of them can change it, replace a key or link token, or reset the whole sample world (at most once every two minutes). Earlier visitors may already have unlocked the sample achievements.
+- **Completion follows the challenge's current item list.** Changing the list can make someone's completed challenge incomplete again (and finishes it for others); a participant who still has every item keeps the original time.
+- **Deleting is refused while in use.** A mod, or a mod achievement, that any challenge uses (possibly another player's) cannot be deleted (409); an author retires a mod by revoking its keys.
+- **Completion can be missed or kept wrongly in rare overlaps.** Completion is stamped by four callers (a game sync, joining, saving an item list, a mod unlock) that run in separate transactions under Postgres's default READ COMMITTED isolation (each statement sees only data already committed). If a Steam sync and a mod unlock for the same player overlap within a few milliseconds, neither may see the other's new unlock, so a challenge that needed both is stamped later, at the player's next sync, unlock or join. If the creator saves a new item list at the same moment a participant's sync or join completes the old list, that participant can be left marked complete for a list they have not finished (it is corrected the next time the list is saved).
+- **The sync cooldowns are a courtesy,** checked before the request, not a lock: two simultaneous requests can both pass.
+- **A reset and an unlock can collide.** A reset running at the same moment as a demo-account unlock can make one of them fail with a server error; retrying works. The seed also does not lock the other tables, so it can lose a race with other live traffic.
+- **The 10-mods-per-author limit has no lock,** so simultaneous requests can exceed it. The 5-key and 100-achievement limits are exact (the mod row is locked first).
+- **No pagination.** Lists are capped instead: browse and "challenges I joined" at 100 (the page says so when full), the mod list at 100, tag filter choices at 50. Your library, your own challenges and your link tokens are not capped.
+- **Expired sessions** are removed only when that same user next signs in (they stop working at once; the rows just stay until then).
+- **A game that has only mod achievements** does not appear in the challenge editor's game picker, which lists games with synced Steam achievements.
+- **Not verified against real Steam.** The sync code has only run against the fake Steam server in the tests, because no `STEAM_API_KEY` is configured on the live site yet.
+- **No browser tests;** the UI has automated tests for its pure logic only.
