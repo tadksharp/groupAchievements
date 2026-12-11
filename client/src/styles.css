@@ -76,6 +76,10 @@ main.container { padding-bottom: 56px; }
   font-size: 17px;
 }
 
+/* The brand name is primary text, not the mint link colour, also on hover. */
+a.brand,
+a.brand:hover { color: var(--text); }
+
 /* The tabs sit in a rounded track; the active one is raised. */
 .nav-tabs {
   display: flex;
