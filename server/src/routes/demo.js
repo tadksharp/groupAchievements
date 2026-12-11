@@ -18,7 +18,7 @@ router.post('/demo/reset', requireUser, async (req, res) => {
     const { rows: [lock] } = await client.query('SELECT pg_try_advisory_xact_lock($1) AS got', [SEED_LOCK_ID]);
     if (!lock.got) return RESET_COOLDOWN_SECONDS;
     // The seed stamps the demo user's library_synced_at with now(); that is the time of the last reset.
-    // clock_timestamp() is the real time (now() would be this transaction's start, before the lock wait).
+    // clock_timestamp() is the real time (now() is frozen at this transaction's start).
     const { rows } = await client.query(
       `SELECT ceil(extract(epoch FROM library_synced_at + make_interval(secs => $1) - clock_timestamp()))::int AS wait
          FROM users WHERE is_demo`,
