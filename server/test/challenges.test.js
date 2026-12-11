@@ -78,6 +78,7 @@ test('create with only a name uses the defaults', async () => {
   assert.ok(!Number.isNaN(Date.parse(createdAt)) && !Number.isNaN(Date.parse(updatedAt)));
   assert.deepEqual(rest, {
     name: 'Speedrun', quote: '', difficulty: 3, isPublic: false, tags: [], items: [], creatorName: 'Ada', isOwner: true,
+    joined: false, joinedAt: null, completedAt: null, participantCount: 0, itemCount: 0, unlockedCount: 0,
   });
 });
 
@@ -150,9 +151,9 @@ test('get returns items in position order with the game and my unlock state', as
   assert.equal(challenge.creatorName, 'Ada');
   const game_ = { gameName: 'Portal 2', gameAppId: 620, gameIconUrl: 'g.png' };
   assert.deepEqual(challenge.items, [
-    { achievementId: a1, position: 0, note: 'first', name: 'Name ACH_1', description: 'desc', iconUrl: 'a.png', hidden: false, globalPct: 12.5, unlocked: true, ...game_ },
-    { achievementId: a2, position: 1, note: '', name: 'Name ACH_2', description: 'desc', iconUrl: 'a.png', hidden: false, globalPct: null, unlocked: false, ...game_ },
-    { achievementId: a3, position: 2, note: 'last', name: 'Name ACH_3', description: 'desc', iconUrl: 'a.png', hidden: false, globalPct: null, unlocked: false, ...game_ },
+    { achievementId: a1, position: 0, note: 'first', name: 'Name ACH_1', description: 'desc', iconUrl: 'a.png', hidden: false, globalPct: 12.5, unlocked: true, inLibrary: false, ...game_ },
+    { achievementId: a2, position: 1, note: '', name: 'Name ACH_2', description: 'desc', iconUrl: 'a.png', hidden: false, globalPct: null, unlocked: false, inLibrary: false, ...game_ },
+    { achievementId: a3, position: 2, note: 'last', name: 'Name ACH_3', description: 'desc', iconUrl: 'a.png', hidden: false, globalPct: null, unlocked: false, inLibrary: false, ...game_ },
   ]);
 });
 

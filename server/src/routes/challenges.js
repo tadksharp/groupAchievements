@@ -1,10 +1,12 @@
 // /api/challenges: create, list mine, read, update and delete a challenge. PUT items replaces the ordered achievement list.
+// POST/DELETE :id/join add and remove the signed-in user's participation.
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { query, inTransaction } from '../db.js';
 import {
   MINE_SQL, CHALLENGE_SQL, INSERT_SQL, UPDATE_SQL, DELETE_SQL, INSERT_TAGS_SQL, LOCK_SQL, ALLOWED_SQL, INSERT_ITEMS_SQL, toChallenge,
 } from '../challengeQueries.js';
+import { stampCompletions } from '../completions.js';
 import { parseId } from '../ids.js';
 import { parseChallengeFields, parseItems } from '../challengeInput.js';
 
@@ -12,13 +14,15 @@ const router = Router();
 
 // The one visibility rule, used by every route with a challenge id (and by the items route).
 // Returns { row } (the challenge, with creator_id) when the viewer may proceed, else { status, error }.
-//   - missing, or private and not the viewer's -> 404 (a private challenge must look like it does not exist)
+//   - missing, or private and neither the viewer's nor joined by them -> 404 (a private challenge must look like it does not exist)
 //   - public but not the viewer's, and forWrite -> 403
 export async function findChallengeFor(id, viewerId, { forWrite }) {
-  const { rows } = await query(CHALLENGE_SQL, [id]);
+  const { rows } = await query(CHALLENGE_SQL, [id, viewerId]);
   const row = rows[0];
   const isOwner = row?.creator_id === viewerId;
-  if (!row || (!row.is_public && !isOwner)) return { status: 404, error: 'Challenge not found' };
+  // someone who joined before it was made private keeps read access
+  const hasJoined = row?.joined_at != null;
+  if (!row || (!row.is_public && !isOwner && !hasJoined)) return { status: 404, error: 'Challenge not found' };
   if (forWrite && !isOwner) return { status: 403, error: 'You can only change your own challenges' };
   return { row };
 }
@@ -33,7 +37,7 @@ class SaveRefused extends Error {
 
 // Re-reads a challenge after a write so the response has exactly the same shape as GET.
 async function sendChallenge(res, status, id, viewerId) {
-  const { rows } = await query(CHALLENGE_SQL, [id]);
+  const { rows } = await query(CHALLENGE_SQL, [id, viewerId]);
   // The challenge may have been deleted by another request since the write.
   if (rows.length === 0) return res.status(404).json({ error: 'Challenge not found' });
   res.status(status).json({ challenge: await toChallenge(rows[0], viewerId) });
@@ -129,12 +133,44 @@ router.put('/challenges/:id/items', requireUser, async (req, res) => {
       await client.query('DELETE FROM challenge_items WHERE challenge_id = $1', [id]);
       await client.query(INSERT_ITEMS_SQL, [id, achievementIds, notes]);
       await client.query('UPDATE challenges SET updated_at = now() WHERE id = $1', [id]);
+      // Completion follows the current list: clear everyone, then re-stamp those who still have every item.
+      await client.query('UPDATE challenge_participants SET completed_at = NULL WHERE challenge_id = $1', [id]);
+      await stampCompletions(client, { challengeId: id });
     });
   } catch (err) {
     if (err instanceof SaveRefused) return res.status(err.status).json({ error: err.message });
     throw err;
   }
   await sendChallenge(res, 200, id, req.user.id);
+});
+
+router.post('/challenges/:id/join', requireUser, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) return res.status(400).json({ error: 'Invalid challenge id' });
+  const found = await findChallengeFor(id, req.user.id, { forWrite: false });
+  if (found.error) return res.status(found.status).json({ error: found.error });
+  try {
+    await inTransaction(async (client) => {
+      // ON CONFLICT DO NOTHING: joining twice keeps the first row (and its joined_at).
+      await client.query(
+        'INSERT INTO challenge_participants (challenge_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, req.user.id]);
+      // They may already own every achievement, so completion is checked at once.
+      await stampCompletions(client, { userId: req.user.id, challengeId: id });
+    });
+  } catch (err) {
+    // 23503 = foreign key violation: the challenge was deleted after the visibility check.
+    if (err.code === '23503') return res.status(404).json({ error: 'Challenge not found' });
+    throw err;
+  }
+  await sendChallenge(res, 200, id, req.user.id);
+});
+
+// Only the signed-in user's own row can match, so no visibility check is needed.
+router.delete('/challenges/:id/join', requireUser, async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === null) return res.status(400).json({ error: 'Invalid challenge id' });
+  await query('DELETE FROM challenge_participants WHERE challenge_id = $1 AND user_id = $2', [id, req.user.id]);
+  res.json({ ok: true });
 });
 
 router.delete('/challenges/:id', requireUser, async (req, res) => {

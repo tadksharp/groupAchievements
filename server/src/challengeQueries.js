@@ -13,16 +13,23 @@ SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
 export const CHALLENGE_SQL = `
 SELECT c.id, c.creator_id, c.name, c.quote, c.difficulty, c.is_public, c.created_at, c.updated_at,
        u.display_name AS creator_name,
-       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags
+       ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags,
+       cp.joined_at, cp.completed_at,
+       -- a subquery, so the participant JOIN below (the viewer's own row) cannot multiply the count
+       (SELECT count(*)::int FROM challenge_participants p WHERE p.challenge_id = c.id) AS participant_count
   FROM challenges c
   JOIN users u ON u.id = c.creator_id
+  -- $2 is the viewer: LEFT JOIN keeps the challenge when they have not joined (joined_at is then NULL)
+  LEFT JOIN challenge_participants cp ON cp.challenge_id = c.id AND cp.user_id = $2
  WHERE c.id = $1`;
 
 export const ITEMS_SQL = `
 SELECT ci.achievement_id, ci.position, ci.note,
        a.name, a.description, a.icon_url, a.hidden, a.global_pct,
        (ua.user_id IS NOT NULL) AS unlocked,
-       g.name AS game_name, g.steam_appid AS game_appid, g.icon_url AS game_icon_url
+       g.name AS game_name, g.steam_appid AS game_appid, g.icon_url AS game_icon_url,
+       -- a mod's achievements belong to the mod's own game row; the player owns its parent Steam game
+       EXISTS (SELECT 1 FROM user_games ug WHERE ug.user_id = $2 AND ug.game_id = COALESCE(g.parent_game_id, g.id)) AS in_library
   FROM challenge_items ci
   JOIN achievements a ON a.id = ci.achievement_id
   JOIN games g ON g.id = a.game_id
@@ -66,6 +73,13 @@ export async function toChallenge(row, viewerId) {
     isOwner: row.creator_id === viewerId,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    // joined_at is NOT NULL in the table, so a non-null value from the LEFT JOIN means the viewer joined
+    joined: row.joined_at !== null,
+    joinedAt: row.joined_at,
+    completedAt: row.completed_at,
+    participantCount: row.participant_count,
+    itemCount: items.rows.length,
+    unlockedCount: items.rows.filter((i) => i.unlocked).length,
     items: items.rows.map((i) => ({
       achievementId: i.achievement_id,
       position: i.position,
@@ -80,6 +94,7 @@ export async function toChallenge(row, viewerId) {
       gameName: i.game_name,
       gameAppId: i.game_appid,
       gameIconUrl: i.game_icon_url,
+      inLibrary: i.in_library,
     })),
   };
 }

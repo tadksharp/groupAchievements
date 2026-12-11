@@ -1,6 +1,7 @@
 // Copies Steam data into Postgres: syncLibrary (profile, owned games, playtime) and syncGame (one game's
 // achievements and the player's unlocks). Knows SQL and steamApi.js, nothing about Express.
 import { pool, inTransaction } from './db.js';
+import { stampCompletions } from './completions.js';
 import { getPlayerSummary, getOwnedGames, getGameSchema, getGlobalPercentages, getPlayerAchievements } from './steamApi.js';
 
 // Cut to n characters (not UTF-16 units, so an emoji is never split in half) to satisfy the schema's length CHECKs.
@@ -122,6 +123,8 @@ export async function syncGame(user, appId, fetchImpl) {
          ON CONFLICT (user_id, achievement_id) DO NOTHING`,
         [user.id, gameId, unlocks.map((u) => cut(u.apiName, 128)), unlocks.map((u) => u.unlockedAt)],
       );
+      // The new unlocks may have finished a challenge this user joined (stamped once; later syncs leave it alone).
+      await stampCompletions(client, { userId: user.id });
       // Only a game whose progress we could read counts as synced; otherwise the Library would show 0% as fact.
       await client.query('UPDATE user_games SET last_synced_at = now() WHERE user_id = $1 AND game_id = $2', [user.id, gameId]);
     }

@@ -63,9 +63,11 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `GET /api/games/:appId` | Signed in: one owned game as `{ game, achievements }`, each achievement with rarity (`globalPct`, null if unknown) and whether you unlocked it; 404 if the game is not in your library |
 | `POST /api/challenges` | Signed in: creates a challenge (`name` required; `quote`, `difficulty`, `isPublic`, `tags` optional); answers 201 `{ challenge }` |
 | `GET /api/challenges/mine` | Signed in: your challenges as `{ challenges }` (id, name, quote, difficulty, isPublic, tags, itemCount, updatedAt), most recently updated first |
-| `GET /api/challenges/:id` | Signed in: one challenge as `{ challenge }` with its tags, creator name, `isOwner` and ordered `items` (achievement, game, rarity, and whether you unlocked it) |
+| `GET /api/challenges/:id` | Signed in: one challenge as `{ challenge }` with its tags, creator name, `isOwner`, your own `joined`, `joinedAt`, `completedAt`, `unlockedCount`, `itemCount`, `participantCount` and ordered `items` (achievement, game, rarity, whether you unlocked it, and `inLibrary`: whether you own its game) |
 | `PATCH /api/challenges/:id` | Signed in, creator only: changes only the fields sent (sending `tags` replaces the whole tag list); answers `{ challenge }` |
 | `PUT /api/challenges/:id/items` | Signed in, creator only: body `{ items: [{ achievementId, note }] }` replaces the whole ordered list (array order is the order; `[]` clears it); at most 100 items, notes up to 500 characters, no repeats; every achievement must come from a game in your library; answers `{ challenge }` |
+| `POST /api/challenges/:id/join` | Signed in: joins a challenge you can see (public, yours, or already joined); joining twice changes nothing; answers `{ challenge }` with `joined: true` |
+| `DELETE /api/challenges/:id/join` | Signed in: leaves a challenge (removes only your own participation, also fine if you never joined); answers `{ ok: true }` |
 | `DELETE /api/challenges/:id` | Signed in, creator only: deletes the challenge with its items, tags and participants; answers `{ ok: true }` |
 
 ### Steam sync
@@ -102,6 +104,10 @@ Input limits (checked first in `server/src/challengeInput.js` for friendly messa
 Which rules the database also enforces and which only the server code checks:
 - Database constraints too: name, quote and note lengths, the difficulty range (1 to 5), tag length (1 to 30) and lowercase, and one row per achievement per challenge.
 - Server code only: which characters a tag may contain, the 10-tag limit and the 100-item limit.
+
+### Progress and completion
+
+Progress is never stored: it is computed on every read by joining a challenge's items with your own unlocks (`unlockedCount` of `itemCount`). Only the moment of completion is stored, in `challenge_participants.completed_at`. It is stamped by one SQL statement (`server/src/completions.js`) that runs after a game sync (once the unlocks are saved), after you join, and after the creator saves a new item list. A challenge is complete when it has at least one item and you have unlocked every item; an empty challenge is never complete, and an already stamped time is never overwritten. When the creator saves a new item list, every participant's `completed_at` is cleared and then stamped again for those who still have every item. Anyone can see and join a public challenge; a private one is visible to its creator and to people who joined it before it was made private. Joining does not require owning the games.
 
 ## Schema
 
