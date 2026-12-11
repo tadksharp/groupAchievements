@@ -4,11 +4,12 @@
 // reload() and reloadQuietly() are new functions on every render, so never put them in a dependency list.
 // Use reload() after an error, or when a "Loading..." state is wanted: the key changes, so the old data disappears.
 // Use reloadQuietly() after a change the page just made: the key stays the same, so the current data stays on screen
-// until the fresh answer replaces it (a failed refetch still shows the error).
+// until the fresh answer replaces it. A failed quiet refetch keeps the old data too (stateAfterError), so a secret shown once
+// is not lost; only a 401 does something (refresh). A failed normal load or reload() still shows the error.
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { visibleLoad } from './loadState.js';
+import { stateAfterError, visibleLoad } from './loadState.js';
 
 export function useApiLoad(path) {
   const { refresh } = useAuth();
@@ -26,7 +27,7 @@ export function useApiLoad(path) {
       .catch((err) => {
         if (cancelled) return;
         if (err.status === 401) refresh();
-        setState({ key, data: null, error: err.message, status: err.status ?? null });
+        setState((prev) => stateAfterError(prev, key, err));
       });
     return () => {
       cancelled = true;

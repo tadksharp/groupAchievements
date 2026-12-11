@@ -1,7 +1,7 @@
-// Tests for visibleLoad, readBrowseFilters and isChallengeId in src/lib/loadState.js (plain functions, no browser needed).
+// Tests for visibleLoad, stateAfterError, readBrowseFilters and isChallengeId in src/lib/loadState.js (plain functions, no browser needed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleLoad, readBrowseFilters, isChallengeId } from '../src/lib/loadState.js';
+import { stateAfterError, visibleLoad, readBrowseFilters, isChallengeId } from '../src/lib/loadState.js';
 
 const stored = { key: '/a#0', data: { x: 1 }, error: null, status: null };
 
@@ -33,4 +33,21 @@ test('readBrowseFilters reads the three filters and lowercases the tag', () => {
 test('isChallengeId accepts positive whole numbers only', () => {
   for (const id of ['1', '42', '2147483647']) assert.equal(isChallengeId(id), true, id);
   for (const id of ['filters', 'mine', 'abc', '0', '01', '-1', '1.5', '', '1a']) assert.equal(isChallengeId(id), false, id);
+});
+
+test('stateAfterError keeps the data on screen when a quiet reload fails (same key)', () => {
+  assert.equal(stateAfterError(stored, '/a#0', new Error('Boom')), stored);
+});
+
+test('stateAfterError shows the error when the key is new (first load, reload() or another path)', () => {
+  const err = Object.assign(new Error('Boom'), { status: 500 });
+  const failed = { key: '/a#1', data: null, error: 'Boom', status: 500 };
+  assert.deepEqual(stateAfterError(stored, '/a#1', err), failed);
+  assert.deepEqual(stateAfterError({ key: null, data: null, error: null, status: null }, '/a#1', err), failed);
+  assert.deepEqual(stateAfterError(stored, '/b#0', err), { ...failed, key: '/b#0' });
+});
+
+test('stateAfterError replaces an earlier error for the same key and defaults status to null', () => {
+  const earlier = { key: '/a#0', data: null, error: 'Old', status: 500 };
+  assert.deepEqual(stateAfterError(earlier, '/a#0', new Error('New')), { key: '/a#0', data: null, error: 'New', status: null });
 });

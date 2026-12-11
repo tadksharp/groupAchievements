@@ -8,6 +8,13 @@ export function visibleLoad(state, key) {
   return state.key === key ? { data: state.data, error: state.error, status: state.status } : LOADING;
 }
 
+// What useApiLoad stores when a request fails. If data for this very key is already on screen, the failed request can only
+// be a quiet reload (a normal load or reload() changes the key first), so keep that data: it may hold a secret shown once.
+export function stateAfterError(state, key, err) {
+  if (state.key === key && state.data !== null) return state;
+  return { key, data: null, error: err.message, status: err.status ?? null };
+}
+
 // A challenge id in the URL is a positive whole number; anything else ("filters", "abc") is not a challenge.
 export const isChallengeId = (id) => /^[1-9]\d*$/.test(id);
 

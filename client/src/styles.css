@@ -337,3 +337,11 @@ button.danger { background: var(--danger); }
 }
 
 .secret-box input { width: 100%; font-family: monospace; }
+
+/* Mod Dashboard: an error inside an achievement row takes its own line; the keys table. */
+.mod-row-error { flex-basis: 100%; margin: 0; }
+
+.key-table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+.key-table th,
+.key-table td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #2a2e3a; vertical-align: middle; }
+.key-table th { color: var(--muted); font-weight: 600; }

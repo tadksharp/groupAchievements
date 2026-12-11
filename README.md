@@ -142,6 +142,17 @@ Every signed-in user can read every mod (players need that to link one); only th
 
 To link a mod as a player: open the mod page, press **Generate link token**, press **Copy** and paste the token into the mod's settings. The token is shown once, until you press **Done**; **Generate a new one** replaces it (the old one stops working) and **Revoke** disables it. After a change the page refreshes quietly in the background, so the token you are looking at stays on screen.
 
+### Mod Dashboard
+
+On your own mod's page (`/mods/:id`) an extra **Mod dashboard** appears; other players never see it and it sends no requests for them.
+
+1. Register a mod (`/mods/new`), then open it from "My mods".
+2. **Save details** changes the name and description (disabled until something changed). **Delete mod** asks first; it answers with the server's message if a challenge still uses one of its achievements.
+3. Under **Achievements (N of 100)** use **Add achievement**: an API name (the id your mod sends; it cannot be changed later), a name, a description and a Hidden checkbox. **Edit** changes everything except the API name (one row at a time); **Delete** asks first and is refused while a challenge uses the achievement.
+4. Under **API keys** press **Create key**, copy the key and press **Done** (it is shown once). A mod can have 5 active keys; **Revoke** (with a confirm) frees a slot. Revoked keys stay in the list.
+
+Next build step: the Mod Test Console will let you send an unlock with one of these keys and a player's link token, and see the result, before wiring the key into your real mod.
+
 ### Keys and link tokens
 
 A mod API key (`modkey_...`) lets the mod's own code prove which mod it is; a player link token (`link_...`) lets that mod's code name one player. The public API that uses them (`/api/v1/unlock` and `/api/v1/status`) arrives in the next build step; this step only creates and revokes them.

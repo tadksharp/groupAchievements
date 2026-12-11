@@ -1,7 +1,10 @@
-// Mod page (/mods/:id): the mod, its achievements and the player's link token. The author's tools are added in ModView.
+// Mod page (/mods/:id): the mod, its achievements and the player's link token. The author's dashboard shows only for the mod's owner.
 import { Link, useParams } from 'react-router-dom';
 import AchievementRow from '../components/AchievementRow.jsx';
 import LinkTokenPanel from '../components/LinkTokenPanel.jsx';
+import ModAchievementsEditor from '../components/ModAchievementsEditor.jsx';
+import ModDetailsForm from '../components/ModDetailsForm.jsx';
+import ModKeys from '../components/ModKeys.jsx';
 import { isChallengeId } from '../lib/loadState.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
 import NotFound from './NotFound.jsx';
@@ -42,17 +45,26 @@ function ModView({ id }) {
         </p>
       )}
 
-      {/* The author's dashboard (edit details, manage achievements and keys) goes here when mod.isOwner. */}
-
-      <h2>Achievements</h2>
-      {mod.achievements.length === 0 ? (
-        <p className="muted">This mod has no achievements yet.</p>
+      {mod.isOwner ? (
+        <>
+          <h2>Mod dashboard</h2>
+          <ModDetailsForm mod={mod} onChanged={reloadQuietly} />
+          <ModAchievementsEditor mod={mod} onChanged={reloadQuietly} />
+          <ModKeys mod={mod} onChanged={reloadQuietly} />
+        </>
       ) : (
-        <ol className="achievement-list">
-          {mod.achievements.map((a) => (
-            <AchievementRow key={a.id} achievement={{ ...a, iconUrl: null, globalPct: null }} />
-          ))}
-        </ol>
+        <>
+          <h2>Achievements</h2>
+          {mod.achievements.length === 0 ? (
+            <p className="muted">This mod has no achievements yet.</p>
+          ) : (
+            <ol className="achievement-list">
+              {mod.achievements.map((a) => (
+                <AchievementRow key={a.id} achievement={{ ...a, iconUrl: null, globalPct: null }} />
+              ))}
+            </ol>
+          )}
+        </>
       )}
 
       <h2>Link this mod to your account</h2>
