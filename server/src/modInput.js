@@ -23,6 +23,7 @@ const checkApiName = (v) =>
 const checkAchievementName = textChecker(1, 100, 'Achievement name must be 1 to 100 characters');
 const checkAchievementDescription = textChecker(0, 500, 'Achievement description must be 500 characters or fewer');
 const checkHidden = (v) => (typeof v === 'boolean' ? { value: v } : { error: 'hidden must be true or false' });
+const checkKeyLabel = textChecker(0, 50, 'Label must be 50 characters or fewer');
 
 // key -> [checker, default used on create when the key is missing (undefined = required), error for this key on partial]
 const MOD_FIELDS = {
@@ -60,3 +61,11 @@ function parseFields(body, specs, { partial }) {
 
 export const parseModFields = (body, { partial }) => parseFields(body, MOD_FIELDS, { partial });
 export const parseAchievementFields = (body, { partial }) => parseFields(body, ACHIEVEMENT_FIELDS, { partial });
+
+// A key's label is optional free text so an owner can remember what a key is for.
+export function parseKeyLabel(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { error: 'Request body must be a JSON object' };
+  if (!('label' in body)) return { label: '' };
+  const result = checkKeyLabel(body.label);
+  return result.error ? { error: result.error } : { label: result.value };
+}

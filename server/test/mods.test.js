@@ -58,7 +58,7 @@ test('create returns the full shape and stores a mod game row pointing at the pa
   assert.ok(!Number.isNaN(Date.parse(createdAt)));
   assert.deepEqual(rest, {
     name: 'Cool Mod', description: '', authorName: 'Ada', isOwner: true,
-    parentGame: { appId: 570, name: 'Dota', iconUrl: 'g.png' }, parentInLibrary: true, achievements: [],
+    parentGame: { appId: 570, name: 'Dota', iconUrl: 'g.png' }, parentInLibrary: true, achievements: [], linkToken: null, keys: [],
   });
   const { rows } = await pool.query(
     `SELECT g.kind, g.name, g.parent_game_id, m.author_id FROM mods m JOIN games g ON g.id = m.game_id WHERE m.id = $1`, [id]);
@@ -126,7 +126,7 @@ test('list puts my mods first and reports achievementCount', async () => {
   assert.deepEqual(mods.map((m) => [m.name, m.isOwner, m.achievementCount]), [
     ['beta', true, 0], ['Zed', true, 1], ['Alpha', false, 0],
   ]);
-  assert.deepEqual(Object.keys(mods[0]).sort(), ['achievementCount', 'authorName', 'createdAt', 'description', 'id', 'isOwner', 'name', 'parentGame']);
+  assert.deepEqual(Object.keys(mods[0]).sort(), ['achievementCount', 'authorName', 'createdAt', 'description', 'id', 'isOwner', 'linked', 'name', 'parentGame']);
   assert.deepEqual(mods[2].parentGame, { appId: 730, name: 'CS' });
   assert.equal(mods[2].authorName, 'Bob');
 });

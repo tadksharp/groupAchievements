@@ -72,13 +72,18 @@ All responses are JSON, and errors look like `{ "error": "message" }`. The excep
 | `DELETE /api/challenges/:id/join` | Signed in: leaves a challenge (removes only your own participation, also fine if you never joined); answers `{ ok: true }` |
 | `DELETE /api/challenges/:id` | Signed in, creator only: deletes the challenge with its items, tags and participants; answers `{ ok: true }` |
 | `POST /api/mods` | Signed in: creates a mod (`name`, `parentAppId` required, `description` optional); `parentAppId` must be a Steam game in your library; at most 10 mods per author; answers 201 `{ mod }` |
-| `GET /api/mods` | Signed in: every mod as `{ mods }` (id, name, description, authorName, isOwner, parentGame, achievementCount, createdAt), yours first, then by name, at most 100 |
-| `GET /api/mods/:id` | Signed in: one mod as `{ mod }` with its parent game, `parentInLibrary` and its `achievements` (with your own `unlocked` and `unlockedAt`) |
+| `GET /api/mods` | Signed in: every mod as `{ mods }` (id, name, description, authorName, isOwner, linked, parentGame, achievementCount, createdAt), yours first, then by name, at most 100 |
+| `GET /api/mods/:id` | Signed in: one mod as `{ mod }` with its parent game, `parentInLibrary` and its `achievements` (with your own `unlocked` and `unlockedAt`), your active `linkToken` (or `null`) and, for the author only, its `keys` |
 | `PATCH /api/mods/:id` | Signed in, author only: changes `name` and/or `description`; `parentAppId` cannot change; answers `{ mod }` |
 | `DELETE /api/mods/:id` | Signed in, author only: deletes the mod with its achievements, keys, tokens and unlocks; answers 409 while a challenge uses one of its achievements |
 | `POST /api/mods/:id/achievements` | Signed in, author only: adds an achievement (`apiName` and `name` required, `description`, `hidden` optional); at most 100 per mod; answers 201 `{ achievement }`, 409 for a repeated `apiName` |
 | `PATCH /api/mods/:id/achievements/:achievementId` | Signed in, author only: changes `name`, `description`, `hidden` (not `apiName`); answers `{ achievement }`; 404 if the achievement is not this mod's |
 | `DELETE /api/mods/:id/achievements/:achievementId` | Signed in, author only: deletes the achievement and its unlocks; 409 while a challenge uses it; answers `{ ok: true }` |
+| `POST /api/mods/:id/keys` | Signed in, author only: creates an API key (`label` optional, up to 50 characters); at most 5 active keys per mod (409); answers 201 `{ key, plaintext }`, the only time the plaintext is shown |
+| `DELETE /api/mods/:id/keys/:keyId` | Signed in, author only: revokes a key (a second call keeps the first `revokedAt`); answers `{ key }`; 404 if the key is not this mod's |
+| `POST /api/link-tokens` | Signed in: body `{ modId }`; creates a link token for any mod and revokes your previous one for that mod; answers 201 `{ linkToken, plaintext }`; 400 for a bad `modId`, 404 for an unknown mod |
+| `GET /api/link-tokens` | Signed in: your active link tokens as `{ linkTokens }` (id, modId, modName, createdAt), newest first |
+| `DELETE /api/link-tokens/:id` | Signed in: revokes one of your own tokens; answers `{ ok: true }` (also when already revoked); 404 if it is not yours |
 
 ### Steam sync
 
@@ -130,6 +135,14 @@ Which rules the database also enforces and which only the server code checks:
 A mod is a row in `mods` plus its own row in `games` (`kind = 'mod'`, `parent_game_id` = the Steam game it modifies); the mod's name lives in `games.name`. Its custom achievements are ordinary `achievements` rows with `source = 'mod'` on that games row, so challenges and progress work for them like for Steam ones. A mod belongs to a Steam game in its author's library, chosen at creation and never changed.
 
 Every signed-in user can read every mod (players need that to link one); only the author can change or delete it (403 otherwise, and an achievement id of a different mod answers 404). Limits: 10 mods per author, 100 achievements per mod, and an achievement's `apiName` (letters, numbers, `_`, `.`, `-`, up to 64) is unique within its mod and cannot change. A mod or achievement that a challenge uses cannot be deleted: the API answers 409 with the number of challenges. A hidden achievement's description is shown only to the author and to players who unlocked it; everyone else gets an empty string.
+
+### Keys and link tokens
+
+A mod API key (`modkey_...`) lets the mod's own code prove which mod it is; a player link token (`link_...`) lets that mod's code name one player. The public API that uses them (`/api/v1/unlock` and `/api/v1/status`) arrives in the next build step; this step only creates and revokes them.
+
+Both are `kind_` plus 32 random URL-safe characters (24 bytes from `crypto.randomBytes`, 192 bits). The server stores only the SHA-256 hash (`key_hash`, `token_hash`) and a short prefix for keys so the author can tell them apart. SHA-256 is enough because the secrets are long and random, so there is nothing to guess; a slow hash is for human-chosen passwords. The plaintext is returned once, by the request that creates it (with `Cache-Control: no-store`), and can never be shown again. No response contains a hash.
+
+Revoking sets `revoked_at` (the row stays; a second revoke keeps the first time). A mod has at most 5 active keys, and only its author sees or manages them. A player has one active link token per mod: creating a new one revokes the old one in the same transaction.
 
 ### Progress and completion
 

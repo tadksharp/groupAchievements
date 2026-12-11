@@ -32,6 +32,8 @@ SELECT a.id, a.api_name, a.name, a.hidden,
 export const LIST_SQL = `
 SELECT m.id, g.name, m.description, m.created_at, u.display_name AS author_name,
        (m.author_id = $1) AS is_owner,
+       -- the caller has an active (not revoked) link token for this mod
+       EXISTS (SELECT 1 FROM link_tokens lt WHERE lt.mod_id = m.id AND lt.user_id = $1 AND lt.revoked_at IS NULL) AS linked,
        p.steam_appid AS parent_appid, p.name AS parent_name,
        (SELECT count(*)::int FROM achievements a WHERE a.game_id = m.game_id AND a.source = 'mod') AS achievement_count
   FROM mods m
@@ -99,6 +101,35 @@ DELETE FROM achievements a
  WHERE a.id = $1 AND m.id = $2 AND a.game_id = m.game_id AND a.source = 'mod' AND m.author_id = $3
 RETURNING a.id`;
 
+// The viewer's active link token for a mod. $1 = user, $2 = mod. Never selects token_hash.
+export const LINK_TOKEN_SQL = `
+SELECT id, created_at FROM link_tokens
+ WHERE user_id = $1 AND mod_id = $2 AND revoked_at IS NULL
+ ORDER BY id DESC LIMIT 1`;
+
+// A mod's API keys, newest first, revoked ones included. $1 = mod. Never selects key_hash.
+export const KEYS_SQL = `
+SELECT id, key_prefix, label, created_at, last_used_at, revoked_at
+  FROM api_keys WHERE mod_id = $1 ORDER BY created_at DESC, id DESC`;
+export const COUNT_ACTIVE_KEYS_SQL = 'SELECT count(*)::int AS n FROM api_keys WHERE mod_id = $1 AND revoked_at IS NULL';
+export const INSERT_KEY_SQL = `
+INSERT INTO api_keys (mod_id, key_hash, key_prefix, label) VALUES ($1, $2, $3, $4)
+RETURNING id, key_prefix, label, created_at, last_used_at, revoked_at`;
+// COALESCE keeps the first revocation time on a repeat call; mod_id makes a key of another mod match nothing.
+export const REVOKE_KEY_SQL = `
+UPDATE api_keys SET revoked_at = COALESCE(revoked_at, now())
+ WHERE id = $1 AND mod_id = $2
+RETURNING id, key_prefix, label, created_at, last_used_at, revoked_at`;
+
+export const toKey = (r) => ({
+  id: r.id,
+  prefix: r.key_prefix,
+  label: r.label,
+  createdAt: r.created_at,
+  lastUsedAt: r.last_used_at,
+  revokedAt: r.revoked_at,
+});
+
 export const toAchievement = (r) => ({
   id: r.id,
   apiName: r.api_name,
@@ -115,10 +146,11 @@ export async function loadAchievements(gameId, viewerId, isAuthor, achievementId
   return rows.map(toAchievement);
 }
 
-// MOD_SQL row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH. Later tasks add more fields here.
+// MOD_SQL row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH. 
 export async function toMod(row, viewerId) {
   const isOwner = row.author_id === viewerId;
-  return {
+  const { rows: [token] } = await query(LINK_TOKEN_SQL, [viewerId, row.id]);
+  const mod = {
     id: row.id,
     name: row.name,
     description: row.description,
@@ -128,5 +160,9 @@ export async function toMod(row, viewerId) {
     parentGame: { appId: row.parent_appid, name: row.parent_name, iconUrl: row.parent_icon_url },
     parentInLibrary: row.parent_in_library,
     achievements: await loadAchievements(row.game_id, viewerId, isOwner),
+    linkToken: token ? { id: token.id, createdAt: token.created_at } : null,
   };
+  // Only the author gets keys; for everyone else the property does not exist and the query never runs.
+  if (isOwner) mod.keys = (await query(KEYS_SQL, [row.id])).rows.map(toKey);
+  return mod;
 }

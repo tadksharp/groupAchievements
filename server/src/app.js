@@ -7,6 +7,8 @@ import gamesRouter from './routes/games.js';
 import browseRouter from './routes/browse.js';
 import challengesRouter from './routes/challenges.js';
 import modsRouter from './routes/mods.js';
+import modKeysRouter from './routes/modKeys.js';
+import linkTokensRouter from './routes/linkTokens.js';
 
 const app = express();
 app.disable('x-powered-by'); // do not advertise the framework
@@ -26,6 +28,8 @@ app.use('/api', gamesRouter);
 app.use('/api', browseRouter); // before challengesRouter: /challenges/filters must not match /challenges/:id
 app.use('/api', challengesRouter);
 app.use('/api', modsRouter);
+app.use('/api', modKeysRouter);
+app.use('/api', linkTokensRouter);
 
 // Anything else under /api is unknown: answer with JSON, not Express's HTML page.
 app.use('/api', (req, res) => {

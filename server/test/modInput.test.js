@@ -1,7 +1,7 @@
 // Unit tests for the mod and mod-achievement body checks (no database).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseModFields, parseAchievementFields } from '../src/modInput.js';
+import { parseModFields, parseAchievementFields, parseKeyLabel } from '../src/modInput.js';
 
 const mod = (body, partial = false) => parseModFields(body, { partial });
 const ach = (body, partial = false) => parseAchievementFields(body, { partial });
@@ -80,4 +80,15 @@ test('achievement partial returns only sent keys and refuses apiName', () => {
   assert.deepEqual(ach({ hidden: true }, true), { fields: { hidden: true } });
   assert.equal(ach({ apiName: 'new' }, true).error, "An achievement's API name cannot be changed");
   assert.equal(ach({ hidden: 1 }, true).error, 'hidden must be true or false');
+});
+
+test('key label is optional, trimmed, at most 50 code points', () => {
+  assert.deepEqual(parseKeyLabel({}), { label: '' });
+  assert.deepEqual(parseKeyLabel({ label: '  build server ' }), { label: 'build server' });
+  assert.deepEqual(parseKeyLabel({ label: '\u{1F600}'.repeat(50) }), { label: '\u{1F600}'.repeat(50) });
+  const tooLong = { error: 'Label must be 50 characters or fewer' };
+  assert.deepEqual(parseKeyLabel({ label: 'x'.repeat(51) }), tooLong);
+  assert.deepEqual(parseKeyLabel({ label: 5 }), tooLong);
+  assert.deepEqual(parseKeyLabel({ label: 'a\0b' }), tooLong);
+  assert.deepEqual(parseKeyLabel([]), { error: 'Request body must be a JSON object' });
 });

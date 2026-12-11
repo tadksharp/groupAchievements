@@ -81,6 +81,7 @@ router.get('/mods', requireUser, async (req, res) => {
       description: r.description,
       authorName: r.author_name,
       isOwner: r.is_owner,
+      linked: r.linked,
       parentGame: { appId: r.parent_appid, name: r.parent_name },
       achievementCount: r.achievement_count,
       createdAt: r.created_at,
