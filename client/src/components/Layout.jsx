@@ -1,8 +1,9 @@
 // Shared page frame: header with app name, nav and user info, then the current page via <Outlet />.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { initials } from '../lib/format.js';
+import { takePendingInvite } from '../lib/pendingInvite.js';
 import { usesSampleData } from '../lib/user.js';
 
 export default function Layout() {
@@ -11,6 +12,14 @@ export default function Layout() {
   const [signOutError, setSignOutError] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
   const [retrying, setRetrying] = useState(false);
+
+  // Steam sends a returning invitee to /library. Once a user is known, a token stored before the
+  // trip to Steam is taken (which removes it, so this runs at most once per token) and the visitor goes back to the invite.
+  useEffect(() => {
+    if (!user) return;
+    const token = takePendingInvite();
+    if (token) navigate('/invite#' + token, { replace: true });
+  }, [user, navigate]);
 
   async function handleSignOut() {
     setSignOutError(null);

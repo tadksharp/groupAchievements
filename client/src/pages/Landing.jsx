@@ -19,11 +19,12 @@ export default function Landing() {
   // Already signed in: skip the landing page.
   if (user) return <Navigate to="/library" replace />;
 
-  async function handleDemo() {
+  // persona is undefined for Demo Player, or 'author' | 'player' | 'rival' for a sample player.
+  async function handleDemo(persona) {
     setBusy(true);
     setError(null);
     try {
-      await loginDemo();
+      await loginDemo(persona);
       navigate('/library');
     } catch (err) {
       setError(err.message);
@@ -49,7 +50,7 @@ export default function Landing() {
             {/* A plain link, not fetch or a router Link: OpenID sends the whole browser to Steam
                 and back, so this is the one intentional full-page navigation. */}
             <a className="button" href="/api/auth/steam">Sign in with Steam</a>
-            <button type="button" className="secondary" onClick={handleDemo} disabled={busy}>
+            <button type="button" className="secondary" onClick={() => handleDemo()} disabled={busy}>
               Try the demo account
             </button>
           </div>
@@ -57,6 +58,18 @@ export default function Landing() {
           <p className="muted">
             The demo account comes with sample games and challenges. No Steam account needed.
           </p>
+          <p className="muted landing-sample-label">Or sign in as a sample player:</p>
+          <div className="button-row landing-sample-row">
+            <button type="button" className="secondary compact" onClick={() => handleDemo('author')} disabled={busy}>
+              Sample Author
+            </button>
+            <button type="button" className="secondary compact" onClick={() => handleDemo('player')} disabled={busy}>
+              Sample Player
+            </button>
+            <button type="button" className="secondary compact" onClick={() => handleDemo('rival')} disabled={busy}>
+              Sample Rival
+            </button>
+          </div>
         </div>
 
         {/* One description for the whole fake card, so screen readers do not read made-up content. */}

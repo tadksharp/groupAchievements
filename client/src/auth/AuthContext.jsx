@@ -19,8 +19,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   // These rethrow so the calling page can show the message next to its own button.
-  async function loginDemo() {
-    const data = await api('/auth/demo', { method: 'POST' });
+  // persona is 'author', 'player' or 'rival' to sign in as that sample player; without it, Demo Player.
+  async function loginDemo(persona) {
+    const data = await api('/auth/demo', { method: 'POST', body: persona ? { persona } : undefined });
     setUser(data.user);
     setError(null); // a stale "could not reach the server" must not hide the page
   }

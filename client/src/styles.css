@@ -956,3 +956,22 @@ a + .page-title { margin-top: 12px; }
 img.avatar { object-fit: cover; }
 
 .member-card .progress { margin-top: 8px; }
+
+/* ---- Invite page and landing sample players ---- */
+.invite-card { max-width: 520px; }
+
+.invite-challenge-name {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.invite-quote {
+  margin: 12px 0;
+  color: var(--text-2);
+  font-style: italic;
+}
+
+.invite-card .button-row { margin-top: 16px; }
+
+.landing-sample-label { margin: 16px 0 0; }
+.landing-sample-row { margin-top: 8px; }
