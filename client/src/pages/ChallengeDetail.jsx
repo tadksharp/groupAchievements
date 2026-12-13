@@ -25,6 +25,8 @@ function ChallengeView({ id }) {
   const { data, error, status, refreshFailed, reload, reloadQuietly } = useApiLoad(`/challenges/${id}`);
   const [searchParams, setSearchParams] = useSearchParams();
   const [membershipChanges, setMembershipChanges] = useState(0); // counts joins and leaves; the Members tab reloads when it changes
+  // The invite link just created, shown once. It lives here (not in the invite panel) so it survives tab switches and joins/leaves.
+  const [inviteUrl, setInviteUrl] = useState(null);
   const [busy, setBusy] = useState(false); // true while a join or leave request runs
   const [actionError, setActionError] = useState(null);
   const [gone, setGone] = useState(null); // the server's message once a join or leave answers 404: the challenge was deleted
@@ -69,7 +71,8 @@ function ChallengeView({ id }) {
         // A private challenge cannot be opened again by someone who left it, so show that answer (a normal reload) instead of keeping stale data.
         if (!c.isPublic && !c.isOwner) reload();
         else reloadQuietly();
-        setMembershipChanges((n) => n + 1);
+        // Only the owner stays on the Members tab after leaving; for anyone else the tabs disappear, and asking the list would answer 403.
+        if (c.isOwner) setMembershipChanges((n) => n + 1);
       }
     } catch (err) {
       if (err.status === 401) refresh();
@@ -146,23 +149,31 @@ function ChallengeView({ id }) {
         </div>
       )}
 
-      {/* Only the selected panel is rendered. Without tabs the page is just the achievements panel. */}
-      {tab === 'members' ? (
-        <div role="tabpanel" id="panel-members" aria-labelledby="tab-members">
-          <MembersTab key={membershipChanges} challenge={c} onInviteChanged={reloadQuietly} />
-        </div>
-      ) : (
-        <div role={showTabs ? 'tabpanel' : undefined} id="panel-achievements" aria-labelledby={showTabs ? 'tab-achievements' : undefined}>
-          <p className="muted challenge-note">
-            {usesSampleData(user)
-              ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
-              : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
-          </p>
+      {/* With tabs, both panels stay in the page and the unselected one is hidden, so each tab's aria-controls points at a real element
+          and switching tabs does not throw away the invite panel's state. Without tabs the page is just the achievements panel. */}
+      <div role={showTabs ? 'tabpanel' : undefined} id="panel-achievements" aria-labelledby={showTabs ? 'tab-achievements' : undefined} hidden={tab !== 'achievements'}>
+        <p className="muted challenge-note">
+          {usesSampleData(user)
+            ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
+            : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
+        </p>
 
-          <h2 className="section-title">Achievements</h2>
-          <ol className="card-grid">
-            {c.items.map((item, index) => <ChallengeItemRow key={item.achievementId} item={item} position={index + 1} />)}
-          </ol>
+        <h2 className="section-title">Achievements</h2>
+        <ol className="card-grid">
+          {c.items.map((item, index) => <ChallengeItemRow key={item.achievementId} item={item} position={index + 1} />)}
+        </ol>
+      </div>
+      {/* Mounted only when tabs are shown, so someone who is not a member never triggers the members request. */}
+      {showTabs && (
+        <div role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden={tab !== 'members'}>
+          <MembersTab
+            challenge={c}
+            url={inviteUrl}
+            onUrl={setInviteUrl}
+            onChanged={reloadQuietly}
+            reloadSignal={membershipChanges}
+            onGone={reloadQuietly}
+          />
         </div>
       )}
     </section>

@@ -113,6 +113,8 @@ export const unlocks = [
   unlock('player', 'tidewrack:ACH_SALVAGE_10', 9),
   unlock('player', 'tidewrack:ACH_SIGNAL_LOST', 8),
   unlock('player', 'emberfall:ACH_FIRST_LIGHT', 7),
+  // Sample Author has one Tide Tamer achievement, so its four members have 4, 2, 1 and 0 of 5.
+  unlock('author', 'tidewrack:ACH_FLOODED_DECK', 21),
   // Sample Rival is part way through D and E.
   unlock('rival', 'emberfall:ACH_EMBER_WALKER', 18),
   unlock('rival', 'cinder:ACH_BOOT_SEQUENCE', 17),

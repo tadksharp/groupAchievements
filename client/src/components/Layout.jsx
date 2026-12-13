@@ -1,14 +1,15 @@
 // Shared page frame: header with app name, nav and user info, then the current page via <Outlet />.
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { initials } from '../lib/format.js';
-import { takePendingInvite } from '../lib/pendingInvite.js';
+import { savePendingInvite, takePendingInvite } from '../lib/pendingInvite.js';
 import { usesSampleData } from '../lib/user.js';
 
 export default function Layout() {
   const { user, error, loading, refresh, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [signOutError, setSignOutError] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -70,7 +71,14 @@ export default function Layout() {
             </>
           )}
           {!user && !loading && (
-            <a className="button secondary compact header-signin" href="/api/auth/steam">Sign in with Steam</a>
+            // On the invite page the token is in the address; store it first (as the page's own button does) so the invite survives the trip to Steam.
+            <a
+              className="button secondary compact header-signin"
+              href="/api/auth/steam"
+              onClick={() => { if (location.pathname === '/invite') savePendingInvite(location.hash.slice(1)); }}
+            >
+              Sign in with Steam
+            </a>
           )}
         </div>
         {signOutError && (

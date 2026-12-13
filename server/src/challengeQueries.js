@@ -51,6 +51,7 @@ VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`;
 
 // COALESCE($n, column): a field the client did not send is passed as null and keeps its stored value.
 // (false and '' are not null, so they still overwrite.) updated_at always moves forward.
+// $7 (is_group) was added later; the numbers are positions in the parameter array, not the order they appear in the statement.
 export const UPDATE_SQL = `
 UPDATE challenges
    SET name = COALESCE($2, name), quote = COALESCE($3, quote), difficulty = COALESCE($4, difficulty),
@@ -114,7 +115,8 @@ export async function toChallenge(row, viewerId) {
 // Lock the challenge row so two saves of the same challenge run one after the other.
 // Without this, both could delete the old list and then both insert, and the second would hit the unique constraint.
 // creator_id repeats the ownership rule; no row back means the challenge is gone (or not the caller's).
-export const LOCK_SQL = 'SELECT id FROM challenges WHERE id = $1 AND creator_id = $2 FOR UPDATE';
+// is_group comes back too, so a caller can re-check the flag on the locked row (it may have been turned off since an earlier read).
+export const LOCK_SQL = 'SELECT id, is_group FROM challenges WHERE id = $1 AND creator_id = $2 FOR UPDATE';
 
 // Which of the requested achievements may this user use? Only those from a game in their library.
 export const ALLOWED_SQL = `

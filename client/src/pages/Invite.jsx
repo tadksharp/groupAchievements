@@ -19,6 +19,7 @@ export default function Invite() {
 
   // preview: { status: 'loading' | 'ready' | 'error', data, message }
   const [preview, setPreview] = useState({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0); // "Try again" adds one, which runs the preview effect again
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState(null);
   const [demoBusy, setDemoBusy] = useState(false);
@@ -38,12 +39,12 @@ export default function Invite() {
       .catch((err) => {
         if (ignore) return;
         if (err.status === 401) refresh(); // session expired: user becomes null and the sign-in view shows
-        setPreview({ status: 'error', message: err.message });
+        setPreview({ status: 'error', message: err.message, httpStatus: err.status });
       });
     return () => {
       ignore = true;
     };
-  }, [signedIn, tokenOk, token, refresh]);
+  }, [signedIn, tokenOk, token, refresh, attempt]);
 
   async function handleJoin() {
     setJoining(true);
@@ -108,6 +109,10 @@ export default function Invite() {
       <section>
         <h1 className="page-title">Invite link</h1>
         <p className="error" role="alert">{preview.message}</p>
+        {/* 404 means the link is dead for good and 401 means the sign-in view takes over; anything else may work on a retry. */}
+        {preview.httpStatus !== 404 && preview.httpStatus !== 401 && (
+          <p><button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>
+        )}
         <p><Link to="/challenges">Browse challenges</Link></p>
       </section>
     );

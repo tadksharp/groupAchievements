@@ -1,5 +1,5 @@
 // Holds the signed-in user for the whole app. Components read it with useAuth().
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api.js';
 
 const AuthContext = createContext(null);
@@ -34,7 +34,8 @@ export function AuthProvider({ children }) {
 
   // Re-ask the server who we are. A page calls this when an API answer is 401 (session expired):
   // user becomes null, so RequireAuth sends the visitor back to the landing page.
-  async function refresh() {
+  // useCallback keeps the same function between renders: the invite page lists refresh as an effect dependency.
+  const refresh = useCallback(async () => {
     try {
       const data = await api('/me');
       setUser(data.user);
@@ -42,7 +43,7 @@ export function AuthProvider({ children }) {
     } catch (err) {
       setError(err.message);
     }
-  }
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, error, loginDemo, logout, refresh }}>

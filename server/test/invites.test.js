@@ -221,3 +221,13 @@ test('preview and accept need a signed-in user', async () => {
   assert.equal((await preview(token)).status, 401);
   assert.equal((await accept(token)).status, 401);
 });
+
+test('creating a link for a challenge that is no longer a group answers 400 and leaves no active link', async () => {
+  const { owner } = await setup();
+  const id = await insertChallenge(owner.userId);
+  await pool.query('UPDATE challenges SET is_group = false WHERE id = $1', [id]);
+  const res = await createInvite(id, owner.cookie);
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'Turn on Group challenge to create an invite link');
+  assert.equal((await activeRows(id)).length, 0);
+});

@@ -1,22 +1,20 @@
 // The creator's invite link for a group challenge: create, replace or revoke it; the link is shown once in a SecretBox.
-// The link and `mine` live in this component's state, so the page's quiet reload (onChanged) does not clear them.
+// The page (ChallengeView) owns the just-created link (`url`), so it survives a tab switch or a join/leave that remounts this panel.
+// Whether a link exists comes from `invite` (the server's answer, refreshed by the page's quiet reload) or from `url` (just created).
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { formatDate } from '../lib/format.js';
 import SecretBox from './SecretBox.jsx';
 
-export default function InvitePanel({ challengeId, invite, onChanged }) {
+export default function InvitePanel({ challengeId, invite, url, onUrl, onChanged }) {
   const { refresh } = useAuth();
-  const [url, setUrl] = useState(null); // the new link, until "Done" or revoke
-  // What this panel last did: undefined = nothing yet, { createdAt } = created, null = revoked.
-  // It wins over the invite prop, which is stale until the page's quiet reload lands (or forever if that fails).
-  const [mine, setMine] = useState(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const current = mine === undefined ? invite : mine;
+  // The new link counts as "a link exists" even before the reload brings `invite` up to date.
+  const hasLink = invite !== null || url !== null;
 
-  // Runs one request; `work` sends it and updates local state, and onChanged (reload the challenge) runs only if it succeeded.
+  // Runs one request; `work` sends it and updates the page's link, and onChanged (reload the challenge) runs only if it succeeded.
   async function run(work) {
     setBusy(true);
     setError(null);
@@ -33,27 +31,25 @@ export default function InvitePanel({ challengeId, invite, onChanged }) {
   const create = () =>
     run(async () => {
       const result = await api(`/challenges/${challengeId}/invite`, { method: 'POST' });
-      setUrl(result.url); // a replaced link shows the new one instead of the old one
-      setMine({ createdAt: result.createdAt });
+      onUrl(result.url); // a replaced link shows the new one instead of the old one
     });
 
   const revoke = () =>
     run(async () => {
       await api(`/challenges/${challengeId}/invite`, { method: 'DELETE' });
-      setUrl(null);
-      setMine(null);
+      onUrl(null);
     });
 
   return (
     <div className="card invite-panel">
       <p className="muted panel-intro">Anyone with the invite link can join this challenge and see its members.</p>
       {/* key: a new link gets a fresh box, so its "Copied" label starts over */}
-      {url !== null && <SecretBox key={url} label="Invite link" value={url} onDismiss={() => setUrl(null)} />}
-      {!current ? (
+      {url !== null && <SecretBox key={url} label="Invite link" value={url} onDismiss={() => onUrl(null)} />}
+      {!hasLink ? (
         <button type="button" disabled={busy} onClick={create}>{busy ? 'Working…' : 'Create invite link'}</button>
       ) : (
         <>
-          <p>Link created on {formatDate(current.createdAt)}</p>
+          {invite && <p>Link created on {formatDate(invite.createdAt)}</p>}
           <div className="button-row">
             <button type="button" className="secondary" disabled={busy} onClick={create}>{busy ? 'Working…' : 'Create a new link'}</button>
             <button type="button" className="danger" disabled={busy} onClick={revoke}>{busy ? 'Working…' : 'Revoke link'}</button>

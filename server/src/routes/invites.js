@@ -38,11 +38,14 @@ router.post('/challenges/:id/invite', requireUser, async (req, res) => {
     // The lock makes simultaneous requests run one after the other, so the one-active-link index is never hit.
     const locked = await client.query(LOCK_SQL, [id, req.user.id]);
     if (locked.rowCount === 0) return null; // deleted since the check above
+    // Group may have been turned off between the check above and the lock; an invite must never be active on a non-group challenge.
+    if (!locked.rows[0].is_group) return 'not-group'; // leaving the callback normally commits, but nothing was written
     await client.query(REVOKE_ACTIVE_SQL, [id]);
     const inserted = await client.query(INSERT_INVITE_SQL, [id, secret.hash]);
     return inserted.rows[0].created_at;
   });
   if (created === null) return res.status(404).json({ error: 'Challenge not found' });
+  if (created === 'not-group') return res.status(400).json({ error: 'Turn on Group challenge to create an invite link' });
   // The plaintext exists only in this response; no-store keeps browsers and proxies from caching it.
   res.set('Cache-Control', 'no-store');
   res.status(201).json({ url: `${config.appUrl}/invite#${secret.plaintext}`, createdAt: created });

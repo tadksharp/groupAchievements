@@ -225,3 +225,16 @@ test('Tide Tamer is a group with its four participants and no invite link', asyn
   assert.deepEqual(await bGroup(), expected);
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM challenges WHERE is_group`)).rows[0].n, 1);
 });
+
+test('Tide Tamer members have unlocked 4, 2, 1 and 0 of its five achievements', async () => {
+  await runSeed(pool);
+  const { rows } = await pool.query(
+    `SELECT count(ua.user_id)::int AS unlocked
+       FROM challenges c
+       JOIN challenge_participants p ON p.challenge_id = c.id
+       LEFT JOIN user_achievements ua ON ua.user_id = p.user_id
+            AND ua.achievement_id IN (SELECT achievement_id FROM challenge_items WHERE challenge_id = c.id)
+      WHERE c.name = 'Tide Tamer'
+      GROUP BY p.user_id ORDER BY unlocked DESC`);
+  assert.deepEqual(rows.map((r) => r.unlocked), [4, 2, 1, 0]);
+});

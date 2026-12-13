@@ -166,6 +166,7 @@ Group challenges go beyond `PROPOSAL.md`, which leaves social features out. They
 - A creator cannot remove a member. A member can leave; in a private group they then need the link again.
 - Resetting the sample data deletes and recreates the sample players, so anyone signed in as one is signed out, and joins they made outside the seed are gone. Demo Player stays signed in, and the seed puts its seeded joins back.
 - Sample-player sign-in is available in production, so any visitor can sign in as a sample player and edit that player's seeded challenges and mod. The reset button (Demo Player only) restores them.
+- The sample accounts are shared and are members of the seeded public group "Tide Tamer", so anyone who joins it shows their name and progress to anyone using the sample or demo sign-in.
 
 ### Verify it locally
 
@@ -177,7 +178,7 @@ You need the app running locally with seeded data (see the quick start: `npm run
 4. **Window 1.** Switch to the Members tab again or reload: **Members (2)** lists both players, most unlocked first.
 5. **Revoke.** In window 1 press **Revoke link**. In window 2 reload the invite page: it says "This invite link is no longer valid".
 6. **Privacy check.** In window 2, sign out and sign in as **Sample Rival**. Open `/challenges/<id>` for the private challenge: "Challenge not found", because Sample Rival is neither the creator nor a member.
-7. **Seeded group.** Open "Tide Tamer" (public, created by Sample Author, group). As Demo Player the Members tab already shows four members: Sample Player (4 of 5) first, then Demo Player (2 of 5), then the two with none.
+7. **Seeded group.** Open "Tide Tamer" (public, created by Sample Author, group). As Demo Player the Members tab already shows four members: Sample Player (4 of 5) first, then Demo Player (2 of 5), then Sample Author (1 of 5), then Sample Rival with none.
 
 The same checks from a terminal (bash; `-c` and `-b` save and send the session cookie, and each persona gets its own cookie file). The API listens on port 3000:
 
@@ -198,7 +199,7 @@ In PowerShell use `curl.exe`, put each command on one line and escape the quotes
 
 ## Database schema
 
-Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (the 12 proposal tables and `sessions`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns) `003_api_rate_limits.sql` and `004_group_challenges.sql` (the `is_group` column and the `challenge_invites` table, for [group challenges](#group-challenges), which go beyond the proposal). There are 16 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits`, `challenge_invites` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
+Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (the 12 proposal tables and `sessions`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns), `003_api_rate_limits.sql` and `004_group_challenges.sql` (the `is_group` column and the `challenge_invites` table, for [group challenges](#group-challenges), which go beyond the proposal). There are 16 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits`, `challenge_invites` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
 
 | Table | Purpose and keys | Constraints that enforce rules |
 | --- | --- | --- |
@@ -334,7 +335,7 @@ Input limits (checked in `server/src/challengeInput.js` for friendly messages; t
 
 ### Group challenges: invites and members
 
-Concepts and the reasons behind these routes are in [Group challenges](#group-challenges). The two invite routes take the token in the JSON body, never in the path or query string, The create, preview and accept routes answer with `Cache-Control: no-store`.
+Concepts and the reasons behind these routes are in [Group challenges](#group-challenges). The two invite routes take the token in the JSON body, never in the path or query string. The create, preview and accept routes answer with `Cache-Control: no-store`.
 
 | Route | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
@@ -414,7 +415,7 @@ These use bash syntax with `\` line continuations. In PowerShell write each comm
 - four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit"; Steam app ids 2000000001 to 2000000004, far above any real app id);
 - three sample users with SteamIDs made of zeros and a final digit (Sample Author, Sample Player, Sample Rival);
 - two mods: Deep Embers (owned by the demo user, with an active and a revoked API key) and Night Shift (owned by Sample Author). No link tokens are seeded and the key plaintexts are thrown away, so nothing secret exists; the Test console makes fresh ones;
-- seven challenges (six public, one private), with joins by the demo user and the sample users. "Tide Tamer" (by Sample Author) is a group challenge: its creator, Demo Player, Sample Player and Sample Rival are its four members; Sample Player has 4 of its 5 achievements, Demo Player has 2, and the other two have none. No invite link is seeded; create one from its Members tab.
+- seven challenges (six public, one private), with joins by the demo user and the sample users. "Tide Tamer" (by Sample Author) is a group challenge: its creator, Demo Player, Sample Player and Sample Rival are its four members; Sample Player has 4 of its 5 achievements, Demo Player has 2, Sample Author has 1, and Sample Rival has none. No invite link is seeded; create one from its Members tab.
 
 It also covers edge cases on purpose: hidden achievements (a Steam one with no description, a mod one whose description the demo user cannot read until unlocking it) and an achievement rarer than 0.1%. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` through `POST /api/v1/unlock` and it completes. Dates are computed from the current time, so the data always looks recent. The data itself is in `server/src/seedData.js`; the SQL that loads it is in `server/src/seed.js`. Completion times are never written by hand: the seed runs the same completion statement the app uses.
 
