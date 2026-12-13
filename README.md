@@ -13,31 +13,32 @@ The stack is a React single-page app (`client/`, Vite and React Router), an Expr
 3. [Scripts](#scripts)
 4. [Environment variables](#environment-variables)
 5. [Try it in five minutes](#try-it-in-five-minutes)
-6. [Database schema](#database-schema)
-7. [Sessions and Steam sign-in](#sessions-and-steam-sign-in)
-8. [Steam sync](#steam-sync)
-9. [JSON API reference](#json-api-reference)
-10. [Mod Achievement API (for mod authors)](#mod-achievement-api-for-mod-authors)
-11. [Sample data and the seed](#sample-data-and-the-seed)
-12. [Testing](#testing)
-13. [Deployment](#deployment)
-14. [Design decisions and known limitations](#design-decisions-and-known-limitations)
+6. [Group challenges](#group-challenges)
+7. [Database schema](#database-schema)
+8. [Sessions and Steam sign-in](#sessions-and-steam-sign-in)
+9. [Steam sync](#steam-sync)
+10. [JSON API reference](#json-api-reference)
+11. [Mod Achievement API (for mod authors)](#mod-achievement-api-for-mod-authors)
+12. [Sample data and the seed](#sample-data-and-the-seed)
+13. [Testing](#testing)
+14. [Deployment](#deployment)
+15. [Design decisions and known limitations](#design-decisions-and-known-limitations)
 
 ## Feature tour
 
 The pages, in the order you would click through them. Every page except the landing page needs a signed-in user; everything runs inside one React app with client-side routing (no full-page reloads, except the round trip to Steam when signing in).
 
-**Landing and sign-in** (`/`). The page has a hero with a headline, the two sign-in buttons "Sign in with Steam" and "Try the demo account", and an example challenge card (made-up content, described as one image to screen readers). Below it come three feature cards, a "How it works" list of three steps, a section for mod authors with a sample `curl` call to the unlock endpoint, and a footer. The demo account is a shared, pre-filled user that needs no Steam account. A failed Steam login returns here with an error message. If the server cannot be reached the page says so and offers "Try again". A signed-out visitor sees a "Sign in with Steam" link in the header too. After sign-in the header shows tabs for Library, Challenges, My challenges, Mods and Test console, then a round avatar with the user's initials, the display name, a "Demo" pill for the demo account, and **Sign out**.
+**Landing and sign-in** (`/`). The page has a hero with a headline, the two sign-in buttons "Sign in with Steam" and "Try the demo account", and an example challenge card (made-up content, described as one image to screen readers). Below it come three feature cards, a "How it works" list of three steps, a section for mod authors with a sample `curl` call to the unlock endpoint, and a footer. The demo account is a shared, pre-filled user that needs no Steam account. A small row under it, "Or sign in as a sample player", signs in as Sample Author, Sample Player or Sample Rival instead, so one person can test with several accounts (see [Group challenges](#group-challenges)). A failed Steam login returns here with an error message. If the server cannot be reached the page says so and offers "Try again". A signed-out visitor sees a "Sign in with Steam" link in the header too. After sign-in the header shows tabs for Library, Challenges, My challenges, Mods and Test console, then a round avatar with the user's initials, the display name, a "Demo" pill for the demo account and the sample players, and **Sign out**.
 
 **Library** (`/library`). Every game you own as a card: icon (the first letter of the name when the game has no icon), playtime and an achievement progress bar such as `12 / 51 (23%)` (percentages round down), or "Not synced yet" / "No achievements". A filter box searches by name; a menu sorts by name, most played, or highest or lowest completion. Steam users get **Sync library** (fetches the owned-games list), **Sync achievements** (syncs the played games one request at a time, with "Syncing 3 of 41: Portal 2" and a **Stop** button) and a per-card **Sync** button. If Steam hides the data because the profile is private, the page says to set Game details to Public in Steam's privacy settings. The demo account has no sync buttons (it has no SteamID); it sees the sample library and a **Reset sample data** button (see [Sample data](#sample-data-and-the-seed)).
 
 **Game Detail** (`/games/:appId`). One game: icon, playtime, completion bar, then every achievement with its icon (greyed when locked; an achievement with no icon shows a check tile when unlocked and a padlock tile when locked), description, a "Hidden" pill, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked", "Locked", or "Not synced" if you have not synced that game). Secret achievements without a description say so. A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list in the browser. **Sync this game** (Steam users) syncs just that game. Achievements added by mods of this game appear in a "Mod achievements" section grouped by mod. A game that is not in your library shows the server's message and a link back.
 
-**Browsing challenges** (`/challenges`). Public challenges that contain at least one achievement, newest update first (up to 100). Each card shows the name, creator and quote, then pills for difficulty, achievement count and joined count (plus Public or Private on My challenges), then the game names, then the tags as pills, and for challenges you joined a progress bar and a "Completed" pill. Three dropdowns filter by tag, game and difficulty, with **Clear filters**. The filters live in the URL (`?tag=...&appId=...&difficulty=...`) so a filtered view can be linked and survives a reload. The game filter also finds challenges built from that game's mod achievements.
+**Browsing challenges** (`/challenges`). Public challenges that contain at least one achievement, newest update first (up to 100). Each card shows the name, creator and quote, then pills for difficulty, achievement count and joined count (plus Public or Private on My challenges), then the game names, then the tags as pills (a group challenge also gets a "Group" pill after the other fact pills), and for challenges you joined a progress bar and a "Completed" pill. Three dropdowns filter by tag, game and difficulty, with **Clear filters**. The filters live in the URL (`?tag=...&appId=...&difficulty=...`) so a filtered view can be linked and survives a reload. The game filter also finds challenges built from that game's mod achievements.
 
-**Challenge Detail and joining** (`/challenges/:id`). Name, quote, and pills for creator, difficulty, joined count, tags and (when it applies) "Private"; for the creator there is also an **Edit** link. A "Your progress" panel shows "3 of 7 unlocked", the percentage (42%) and a progress bar, plus a "Completed on <date>" pill once finished; it is shown whether or not you joined. **Join challenge** adds you; **Leave challenge** removes you. Below is the ordered achievement list: icon (greyed until unlocked), description, the creator's note, rarity, game (a link when you own it) and a status of Unlocked, Locked or Not in your library. Progress updates when you sync a game or a mod reports an unlock. A private challenge that is not yours and that you did not join answers "Challenge not found".
+**Challenge Detail and joining** (`/challenges/:id`). Name, quote, and pills for creator, difficulty, joined count, tags and (when it applies) "Private"; for the creator there is also an **Edit** link. A "Your progress" panel shows "3 of 7 unlocked", the percentage (42%) and a progress bar, plus a "Completed on <date>" pill once finished; it is shown whether or not you joined. **Join challenge** adds you; **Leave challenge** removes you. Below is the ordered achievement list: icon (greyed until unlocked), description, the creator's note, rarity, game (a link when you own it) and a status of Unlocked, Locked or Not in your library. Progress updates when you sync a game or a mod reports an unlock. A private challenge that is not yours and that you did not join answers "Challenge not found". A group challenge also shows a "Group" pill and, for its creator and members, the tabs **Achievements** and **Members (N)** (see [Group challenges](#group-challenges)).
 
-**My challenges and the editor** (`/challenges/mine`, `/challenges/new`, `/challenges/:id/edit`). My challenges lists your own challenges (with **New challenge** and a **View** link each) and a "Challenges I joined" section. The editor has a details form (name, quote, difficulty, tags, public) and, once saved, an ordered achievement list (a note per item, Move up, Move down, Remove) plus a picker: choose a game from your library, search its achievements and press Add (up to 100 items). **Save changes** sends the details and then the whole list; "Unsaved changes" shows until a save succeeds, and the browser asks before a reload or tab close while changes are unsaved. **Delete challenge** asks for confirmation. The picker lists only games with synced achievements, and mod achievements appear after the Steam ones with a "Mod: name" pill, so one challenge can mix Steam and mod achievements.
+**My challenges and the editor** (`/challenges/mine`, `/challenges/new`, `/challenges/:id/edit`). My challenges lists your own challenges (with **New challenge** and a **View** link each) and a "Challenges I joined" section. The editor has a details form (name, quote, difficulty, tags, public, and the checkbox "Group challenge: invite friends with a link") and, once saved, an ordered achievement list (a note per item, Move up, Move down, Remove) plus a picker: choose a game from your library, search its achievements and press Add (up to 100 items). **Save changes** sends the details and then the whole list; "Unsaved changes" shows until a save succeeds, and the browser asks before a reload or tab close while changes are unsaved. **Delete challenge** asks for confirmation. The picker lists only games with synced achievements, and mod achievements appear after the Steam ones with a "Mod: name" pill, so one challenge can mix Steam and mod achievements.
 
 **Mods and the mod dashboard** (`/mods`, `/mods/new`, `/mods/:id`). "My mods" and "All mods" (the second section lists other people's mods only) with name, parent game, author, achievement count and a "Linked" pill when you have an active link token. **Register a mod** takes a name, a description and a game from your library. On any mod's page a player can **Generate link token** (shown once; **Generate a new one** replaces it, **Revoke** disables it). On your own mod's page an extra **Mod dashboard** appears: **Save details**, **Delete mod**, **Add achievement** (API name, name, description, Hidden), Edit and Delete per achievement, and **Create key** / **Revoke** for API keys (the key is shown once). Nobody else sees the dashboard.
 
@@ -129,9 +130,75 @@ On the demo account after `npm run seed` (or on the live site):
 
 The completing unlock works once per reset: after `lava_walker` is unlocked, the console answers `newlyUnlocked: false`. To try a fresh unlock without resetting, add a new achievement to the mod, put it in a challenge you can edit, join that challenge, then unlock it from the console.
 
+## Group challenges
+
+Group challenges go beyond `PROPOSAL.md`, which leaves social features out. They were added by the project owner's decision; `PROPOSAL.md` itself is unchanged and this README records the feature and its schema change (migration 004). The design is in `docs/superpowers/specs/2026-12-12-group-challenges-design.md`.
+
+**What it is.** A creator can switch **Group challenge** on for any challenge they own (a checkbox in the editor, with the help line "Members can see each other's progress."). They can then create an invite link and send it to friends by any means. A friend opens the link, signs in, sees what they would be joining and presses **Join challenge**. A group challenge has a **Members** tab showing every member with a progress bar.
+
+**Group and public are separate switches.** A private group challenge is invite-only: nobody finds it in Browse and it answers "Challenge not found" to anyone who has not joined, until they join with the link. A public group challenge can be joined with the normal **Join challenge** button (which shows "Members can see your name and progress.") or with the link. A challenge that is not a group cannot have invite links and behaves exactly as before.
+
+**Turning group on and off.**
+- Turning it on (when creating, or on an existing challenge) also joins the creator, so a group always starts with its creator in it. The creator can leave later like anyone else; turning group off and on again joins them again.
+- Turning it off revokes the active invite link in the same transaction. Members stay joined; the Members tab disappears.
+
+**The invite link.**
+- The link looks like `APP_URL/invite#inv_...`. The creator makes it with **Create invite link** at the top of the Members tab. The page shows the link once, in the same copy box used for mod keys. Afterwards it shows only "Link created on <date>", **Create a new link** (replaces the old one) and **Revoke link**. A lost link cannot be shown again; create a new one.
+- A challenge has at most one working link. Creating a new one revokes the old one.
+- Opening the link never joins anyone: the invite page shows the challenge's name, creator, quote and counts, and the friend has to press the button. Someone who is already a member sees a link to the challenge instead.
+- A link that is unknown, revoked, malformed, or belongs to a challenge that is no longer a group answers the same way every time: 404 "This invite link is no longer valid". The server does not say which of these it was, so the answer reveals nothing about which tokens exist.
+
+**Who can see members.** Only the creator and current members. Someone who can see a public group challenge but has not joined gets 403 "Join this challenge to see its members" from the members route, and the page shows no Members tab. For a private challenge they cannot see at all, every route answers "Challenge not found". The members route lists the creator and members, most unlocked first, then earliest joined (at most 100). Each member shows a name, "Creator" and "You" pills, "x of y unlocked", a progress bar and "Completed on <date>". The unlocked count is computed on read from the challenge's current items and that member's unlocks, like every other progress figure. The Members tab is kept in the address (`?tab=members`), so it can be linked and survives a reload.
+
+**Sample players (for testing with several accounts).** The landing page has "Or sign in as a sample player" with Sample Author, Sample Player and Sample Rival. It calls `POST /api/auth/demo` with a body `{ "persona": "author" | "player" | "rival" }`, which looks up that seeded user by its fixed fake SteamID (it never creates one). It is available in production, like the demo account. Sample players cannot sync with Steam (their SteamIDs are fake), and the header shows the "Demo" pill for them too.
+
+**Concepts worth knowing.**
+- **Only a hash of the invite token is stored.** The token is made with `crypto.randomBytes` (`newSecret('inv')`) and the database holds only its SHA-256 hash in `challenge_invites.token_hash`, exactly like mod API keys. Someone who could read the table still could not rebuild a working link. The price is that the link is shown once.
+- **The token sits after the `#`.** In `/invite#inv_...` the part after `#` is the URL fragment. Browsers never send the fragment to a server, so the token stays out of server and CDN request logs and out of the `Referer` header. The page reads it from `location.hash` and sends it to the API in a POST body.
+- **Preview is a POST although it changes nothing.** The two invite routes take the token in the request body, never in a path or query string (which would be logged). A GET has no body, so the preview uses POST for that reason only. It still changes no data; the Join button calls the separate accept route.
+- **One active link per challenge is enforced by Postgres.** `challenge_invites_one_active` is a partial unique index: `UNIQUE (challenge_id) WHERE revoked_at IS NULL`. Only rows that are not revoked are in the index, so a challenge can have many revoked links but only one live one, and a second live insert fails. The create route also locks the challenge row first so two simultaneous requests run one after the other.
+- **Why `sessionStorage` is used.** Joining by link needs a signed-in user. Steam sign-in sends the whole browser to Steam and back to `/library`, which loses the fragment. So before leaving for Steam, the invite page saves the token in `sessionStorage` (it belongs to that browser tab and is gone when the tab closes). `Layout` runs on every page: once a user is known it takes the stored token (which also removes it, so it is used once) and navigates to `/invite#<token>`. The demo sign-in does not leave the page, so the invite page clears the stored token itself. A stale token only leads to the "no longer valid" message. The OpenID code is unchanged.
+- **`isDemo` and `isSample` differ.** `isDemo` is true only for the single shared Demo Player row (`users.is_demo`), and it alone controls the **Reset sample data** button and route. `isSample` is true for the three sample players, found by comparing the SteamID with the list `SAMPLE_STEAM_IDS` in `server/src/seedData.js`. Both are sent in the session user. The client treats either as "uses sample data" (the Demo pill, no Steam sync, sample wording), and the sync routes refuse both.
+
+**Known limits.**
+- The invite link is shown once; a lost link must be replaced (**Create a new link**).
+- Links do not expire and have no use limit. They work until revoked or until group is turned off.
+- A creator cannot remove a member. A member can leave; in a private group they then need the link again.
+- Resetting the sample data deletes and recreates the sample players, so anyone signed in as one is signed out, and joins they made outside the seed are gone. Demo Player stays signed in, and the seed puts its seeded joins back.
+- Sample-player sign-in is available in production, so any visitor can sign in as a sample player and edit that player's seeded challenges and mod. The reset button (Demo Player only) restores them.
+
+### Verify it locally
+
+You need the app running locally with seeded data (see the quick start: `npm run migrate`, `npm run seed`, then `npm run server-dev` and `npm run client-dev`) and two browser sessions that do not share cookies, such as a normal window and a private window.
+
+1. **Window 1.** Open http://localhost:5173 and click **Try the demo account** (Demo Player). Open **My challenges**, press **New challenge**, give it a name, leave **Public** unchecked, tick **Group challenge: invite friends with a link**, and create it. Add an achievement or two and press **Save changes**.
+2. Open the challenge (**View**). Tabs **Achievements** and **Members (1)** appear (the creator was joined automatically). Open **Members**: you are listed with "Creator" and "You" pills. Press **Create invite link** and copy the link shown (it will not be shown again).
+3. **Window 2** (private window). Open http://localhost:5173, click **Sample Player**, then paste the invite link into the address bar. The page shows the challenge's name, creator and counts and "Members can see your name and progress." (Opening the link did not join anyone: the challenge still has one member.) Press **Join challenge**. You land on the challenge's Members tab with two cards.
+4. **Window 1.** Switch to the Members tab again or reload: **Members (2)** lists both players, most unlocked first.
+5. **Revoke.** In window 1 press **Revoke link**. In window 2 reload the invite page: it says "This invite link is no longer valid".
+6. **Privacy check.** In window 2, sign out and sign in as **Sample Rival**. Open `/challenges/<id>` for the private challenge: "Challenge not found", because Sample Rival is neither the creator nor a member.
+7. **Seeded group.** Open "Tide Tamer" (public, created by Sample Author, group). As Demo Player the Members tab already shows four members: Sample Player (4 of 5) first, then Demo Player (2 of 5), then the two with none.
+
+The same checks from a terminal (bash; `-c` and `-b` save and send the session cookie, and each persona gets its own cookie file). The API listens on port 3000:
+
+```
+# Sign in as Sample Player (no Steam needed) and keep the session cookie
+curl -c player.txt -X POST http://localhost:3000/api/auth/demo \
+  -H "Content-Type: application/json" -d '{"persona":"player"}'
+
+# A made-up token answers 404 "This invite link is no longer valid"
+curl -b player.txt -X POST http://localhost:3000/api/invites/preview \
+  -H "Content-Type: application/json" -d '{"token":"inv_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}'
+
+# Members of a group challenge (replace 2 with the id of Tide Tamer or your own challenge)
+curl -b player.txt http://localhost:3000/api/challenges/2/members
+```
+
+In PowerShell use `curl.exe`, put each command on one line and escape the quotes in `-d` as described under the [Mod Achievement API](#mod-achievement-api-for-mod-authors). Challenge ids differ between databases; find Tide Tamer's from the address bar when you open it. `npm test` covers the same rules (see [Testing](#testing)).
+
 ## Database schema
 
-Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (the 12 proposal tables and `sessions`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns) and `003_api_rate_limits.sql`. There are 15 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
+Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (the 12 proposal tables and `sessions`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns) `003_api_rate_limits.sql` and `004_group_challenges.sql` (the `is_group` column and the `challenge_invites` table, for [group challenges](#group-challenges), which go beyond the proposal). There are 16 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits`, `challenge_invites` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
 
 | Table | Purpose and keys | Constraints that enforce rules |
 | --- | --- | --- |
@@ -145,9 +212,10 @@ Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` 
 | `achievements` | Steam and mod achievements together. `game_id`, `source`, `api_name`, `name`, `description` (`NOT NULL DEFAULT ''`), `icon_url`, `hidden`, `global_pct` (percent of all players who have it; NULL when unknown; `NUMERIC(6,3)` so the rarest ones do not all round to 0) | `source IN ('steam','mod')`; `UNIQUE (game_id, api_name)`; the composite foreign key `(game_id, source)` to `games (id, kind)` means a mod achievement cannot be attached to a Steam game or the reverse; `global_pct` between 0 and 100; length limits on `api_name` (1 to 128) and `name` (1 to 200) |
 | `user_games` | Games a user owns. Primary key (`user_id`, `game_id`), `playtime_minutes`, `last_synced_at` (when that game's achievements were last read; also the clock behind the per-game sync cooldown) | `playtime_minutes >= 0`; both foreign keys cascade |
 | `user_achievements` | Unlocks. Primary key (`user_id`, `achievement_id`), `unlocked_at` | The primary key makes a repeat unlock a no-op (`ON CONFLICT DO NOTHING`); `unlocked_at` may be NULL, meaning "unlocked, time unknown" (Steam reports time 0 for some old unlocks); both foreign keys cascade |
-| `challenges` | A user's challenge. `creator_id`, `name`, `quote`, `difficulty`, `is_public`, `created_at`, `updated_at` | `name` 1 to 100 characters; `quote` at most 280; `difficulty` between 1 and 5; `creator_id` references `users` (cascade) |
+| `challenges` | A user's challenge. `creator_id`, `name`, `quote`, `difficulty`, `is_public`, `is_group` (migration 004; `NOT NULL DEFAULT false`; true turns on members and invite links), `created_at`, `updated_at` | `name` 1 to 100 characters; `quote` at most 280; `difficulty` between 1 and 5; `creator_id` references `users` (cascade) |
 | `challenge_items` | The achievements in a challenge, in order. `challenge_id`, `achievement_id`, `position`, `note` | `UNIQUE (challenge_id, achievement_id)` (no repeats); `UNIQUE (challenge_id, position)` declared `DEFERRABLE INITIALLY DEFERRED` (checked at commit, so a reorder can swap positions inside one transaction); `position >= 0`; `note` at most 500 characters; `challenge_id` cascades, but `achievement_id` is `ON DELETE RESTRICT`, so an achievement used by a challenge cannot be deleted |
 | `challenge_tags` | Tags of a challenge. Primary key (`challenge_id`, `tag`) | `tag = lower(tag)` and 1 to 30 characters; `tag` is plain text, not a foreign key to a tag table; `challenge_id` cascades with the challenge |
+| `challenge_invites` | Invite links of group challenges (migration 004). `challenge_id`, `token_hash`, `created_at`, `revoked_at` | `token_hash` UNIQUE and holds a SHA-256 hash, never the token; `challenge_id` references `challenges` (cascade); the partial unique index `challenge_invites_one_active` on (`challenge_id`) `WHERE revoked_at IS NULL` allows one working link per challenge and any number of revoked ones |
 | `challenge_participants` | Who joined a challenge. Primary key (`challenge_id`, `user_id`), `joined_at`, `completed_at` (set once, when the user has every item unlocked) | Both foreign keys cascade; index on `user_id` |
 | `schema_migrations` | Created by the migration runner, not by a migration file. Primary key `name` (the file name), `applied_at` | Records which migration files have run |
 
@@ -155,7 +223,7 @@ Besides the indexes that primary keys and `UNIQUE` constraints create, `001_init
 
 ### Migrations
 
-Migrations are numbered plain `.sql` files in `server/migrations/`. The runner (`server/src/migrate.js`) applies each file that is not yet in `schema_migrations`, in name order, each inside its own transaction together with the row that records it, so a failed file leaves nothing half-applied. Never edit a migration that has run; add a new numbered file instead. Production has migrations 001, 002 and 003 applied.
+Migrations are numbered plain `.sql` files in `server/migrations/`. The runner (`server/src/migrate.js`) applies each file that is not yet in `schema_migrations`, in name order, each inside its own transaction together with the row that records it, so a failed file leaves nothing half-applied. Never edit a migration that has run; add a new numbered file instead. Production had migrations 001, 002 and 003 applied when this section was last checked; run `004_group_challenges.sql` there (see [Running migrations against production](#running-migrations-against-production)) before deploying the group challenge code, or the challenge routes fail because the `is_group` column does not exist.
 
 ### Notable SQL
 
@@ -229,19 +297,19 @@ All requests and responses are JSON. Errors look like `{ "error": "message" }`. 
 | `GET /api/health` | anyone | none | 200 `{ ok: true }` | none |
 | `GET /api/auth/steam` | anyone | none | 302 redirect to Steam; sets the `steam_state` cookie | none |
 | `GET /api/auth/steam/return` | anyone (Steam sends the browser here) | Steam's query parameters | 302 to `APP_URL/library` and a new session | a failed verification is a 302 to `APP_URL/?error=steam_login_failed`, not an error status |
-| `POST /api/auth/demo` | anyone | none | 200 `{ user }` and a new session | none |
+| `POST /api/auth/demo` | anyone | none (Demo Player), or `{ persona: "author" \| "player" \| "rival" }` for a sample player | 200 `{ user }` and a new session | 400 `Unknown sample player`; 404 `Sample players are not set up. Run the seed first.` |
 | `POST /api/auth/logout` | anyone | none | 200 `{ ok: true }`; clears the cookie and deletes the session if there was one | none |
 | `GET /api/me` | anyone | none | 200 `{ user }`, or `{ user: null }` when signed out (never 401) | none |
 | `POST /api/demo/reset` | signed in as the demo user | none | 200 `{ ok: true }`; restores the sample data | 401; 403 `Only the demo account can reset the sample data`; 429 `The sample data was reset less than two minutes ago. Try again shortly.` with `Retry-After` (1 to 120; 120 when another reset is running at that moment) |
 
-`user` is `{ id, steamId, displayName, avatarUrl, isDemo }` (`steamId` is null for the demo user). The reset runs the same code as `npm run seed` in one transaction under the seed's lock; see [Sample data](#sample-data-and-the-seed).
+`user` is `{ id, steamId, displayName, avatarUrl, isDemo, isSample }` (`steamId` is null for the demo user; `isSample` is true for the three sample players, whose SteamIDs are fake; only `isDemo` allows the reset). The reset runs the same code as `npm run seed` in one transaction under the seed's lock; see [Sample data](#sample-data-and-the-seed).
 
 ### Steam sync and library
 
 | Route | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `POST /api/sync` | signed in, not demo | none | 200 `{ isPrivate, gameCount }` | 400 `The demo account uses sample data and cannot sync with Steam`; 429 cooldown (60 s); 503 `Steam sync is not set up on this server yet`; 502 `Steam rejected this server's API key`; 503 `Steam is rate limiting requests. Wait a minute and try again.`; 502 `Steam did not respond. Try again in a moment.` |
-| `POST /api/sync/:appId` | signed in, not demo | none | 200 `{ isPrivate, achievementCount, unlockedCount }` | the same as above (cooldown 30 s per game); 400 `Invalid app id`; 404 `That game is not in your library. Sync your library first.` |
+| `POST /api/sync` | signed in, not demo or sample player | none | 200 `{ isPrivate, gameCount }` | 400 `The demo account uses sample data and cannot sync with Steam`; 429 cooldown (60 s); 503 `Steam sync is not set up on this server yet`; 502 `Steam rejected this server's API key`; 503 `Steam is rate limiting requests. Wait a minute and try again.`; 502 `Steam did not respond. Try again in a moment.` |
+| `POST /api/sync/:appId` | signed in, not demo or sample player | none | 200 `{ isPrivate, achievementCount, unlockedCount }` | the same as above (cooldown 30 s per game); 400 `Invalid app id`; 404 `That game is not in your library. Sync your library first.` |
 | `GET /api/games` | signed in | none | 200 `{ librarySyncedAt, games }`; each game has `appId, name, iconUrl, playtimeMinutes, lastSyncedAt, achievementCount, unlockedCount` (Steam games only; mods are not listed) | 401 |
 | `GET /api/games/:appId` | signed in | none | 200 `{ game, achievements, modAchievements }`; achievements carry `id, apiName, name, description, iconUrl, hidden, globalPct (null if unknown), unlocked, unlockedAt`; `modAchievements` adds `modId` and `modName` and covers every mod of this game; `game.achievementCount` and `unlockedCount` count Steam achievements only | 400 `Invalid app id`; 404 `That game is not in your library. Sync your library first.` |
 
@@ -249,20 +317,32 @@ All requests and responses are JSON. Errors look like `{ "error": "message" }`. 
 
 Visibility rule, the same for every route with a challenge id: a challenge is visible when it is public, or yours, or you joined it. One that does not exist, or is private and neither yours nor joined by you, answers 404 `Challenge not found` (a private challenge looks like it does not exist). A participant of someone else's private challenge can read it but gets 403 for changes. A public challenge shows the names of hidden achievements (as Steam's own global stats pages do).
 
-Input limits (checked in `server/src/challengeInput.js` for friendly messages; the database enforces the same lengths and ranges as a second line of defence): name 1 to 100 characters; quote up to 280 (default empty); `difficulty` a whole number 1 to 5 (default 3); `isPublic` true or false (default false); up to 10 tags of 1 to 30 letters, numbers or hyphens starting with a letter or number, stored lowercase without duplicates; at most 100 items, each note up to 500 characters; text containing a NUL character is refused. Which characters a tag may use, the 10-tag limit and the 100-item limit are checked only by the server code; the other limits are also database constraints.
+Input limits (checked in `server/src/challengeInput.js` for friendly messages; the database enforces the same lengths and ranges as a second line of defence): name 1 to 100 characters; quote up to 280 (default empty); `difficulty` a whole number 1 to 5 (default 3); `isPublic` true or false (default false); `isGroup` true or false (default false; 400 `isGroup must be true or false` otherwise); up to 10 tags of 1 to 30 letters, numbers or hyphens starting with a letter or number, stored lowercase without duplicates; at most 100 items, each note up to 500 characters; text containing a NUL character is refused. Which characters a tag may use, the 10-tag limit and the 100-item limit are checked only by the server code; the other limits are also database constraints.
 
 | Route | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
-| `POST /api/challenges` | signed in | `{ name, quote?, difficulty?, isPublic?, tags? }` | 201 `{ challenge }` | 400 field messages |
-| `GET /api/challenges` | signed in | query `tag`, `appId`, `difficulty` (1 to 5), `joined=1` (all optional) | 200 `{ challenges }`: public challenges with at least one item, or with `joined=1` the challenges you joined (even private or empty). Each has `id, name, quote, difficulty, isPublic, tags, gameNames, creatorName, isOwner, itemCount, unlockedCount, participantCount, joined, completedAt, updatedAt`; newest update first, at most 100 | 400 `Invalid filter` (a repeated parameter), `Invalid tag`, `Invalid app id`, `Invalid difficulty`, `Invalid joined filter`. An empty value means no filter; unknown parameters are ignored |
+| `POST /api/challenges` | signed in | `{ name, quote?, difficulty?, isPublic?, isGroup?, tags? }` | 201 `{ challenge }`; with `isGroup: true` the creator is joined too | 400 field messages |
+| `GET /api/challenges` | signed in | query `tag`, `appId`, `difficulty` (1 to 5), `joined=1` (all optional) | 200 `{ challenges }`: public challenges with at least one item, or with `joined=1` the challenges you joined (even private or empty). Each has `id, name, quote, difficulty, isPublic, isGroup, tags, gameNames, creatorName, isOwner, itemCount, unlockedCount, participantCount, joined, completedAt, updatedAt`; newest update first, at most 100 | 400 `Invalid filter` (a repeated parameter), `Invalid tag`, `Invalid app id`, `Invalid difficulty`, `Invalid joined filter`. An empty value means no filter; unknown parameters are ignored |
 | `GET /api/challenges/filters` | signed in | none | 200 `{ tags: [{ tag, count }], games: [{ appId, name, count }] }` from public non-empty challenges (up to 50 tags, most used first; Steam games by name; a mod's achievements count toward its parent game) | none |
-| `GET /api/challenges/mine` | signed in | none | 200 `{ challenges }` (`id, name, quote, difficulty, isPublic, tags, itemCount, updatedAt`), most recently updated first | none |
-| `GET /api/challenges/:id` | signed in, if visible | none | 200 `{ challenge }`: the fields above plus `creatorName, isOwner, createdAt, joined, joinedAt, completedAt, unlockedCount, itemCount, participantCount` and ordered `items` (`achievementId, position, note, name, description, iconUrl, hidden, globalPct, unlocked, gameName, gameAppId, gameIconUrl, inLibrary`). `unlockedCount`, `joined` and `completedAt` are always your own | 400 `Invalid challenge id`; 404 `Challenge not found` |
-| `PATCH /api/challenges/:id` | creator | any of `name, quote, difficulty, isPublic, tags` (sending `tags` replaces the whole list) | 200 `{ challenge }` | 400 `Nothing to update` or field messages; 403; 404 |
+| `GET /api/challenges/mine` | signed in | none | 200 `{ challenges }` (`id, name, quote, difficulty, isPublic, isGroup, tags, itemCount, updatedAt`), most recently updated first | none |
+| `GET /api/challenges/:id` | signed in, if visible | none | 200 `{ challenge }`: the fields above plus `creatorName, isOwner, createdAt, joined, joinedAt, completedAt, unlockedCount, itemCount, participantCount` and ordered `items` (`achievementId, position, note, name, description, iconUrl, hidden, globalPct, unlocked, gameName, gameAppId, gameIconUrl, inLibrary`). `unlockedCount`, `joined` and `completedAt` are always your own. Every challenge object has `isGroup`; for the creator of a group challenge it also has `invite: { createdAt }` or `null` (never the token) | 400 `Invalid challenge id`; 404 `Challenge not found` |
+| `PATCH /api/challenges/:id` | creator | any of `name, quote, difficulty, isPublic, isGroup, tags` (sending `tags` replaces the whole list; changing `isGroup` from false to true joins the creator, and from true to false revokes the invite link) | 200 `{ challenge }` | 400 `Nothing to update` or field messages; 403; 404 |
 | `PUT /api/challenges/:id/items` | creator | `{ items: [{ achievementId, note? }] }`: replaces the whole ordered list (array order is the order; `[]` clears it) | 200 `{ challenge }` | 400 `items must be a list`, `A challenge can have at most 100 achievements`, `Each item needs a valid achievementId`, `Notes must be 500 characters or fewer`, `An achievement can only appear once in a challenge`, `Every achievement must come from a game in your library`; 403; 404 |
 | `POST /api/challenges/:id/join` | signed in, if visible | none | 200 `{ challenge }` with `joined: true`; joining twice changes nothing | 400; 404 |
 | `DELETE /api/challenges/:id/join` | signed in | none | 200 `{ ok: true }`; removes only your own participation, also fine if you never joined | 400 |
 | `DELETE /api/challenges/:id` | creator | none | 200 `{ ok: true }`; items, tags and participants go with it | 400; 403; 404 |
+
+### Group challenges: invites and members
+
+Concepts and the reasons behind these routes are in [Group challenges](#group-challenges). The two invite routes take the token in the JSON body, never in the path or query string, The create, preview and accept routes answer with `Cache-Control: no-store`.
+
+| Route | Who | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `POST /api/challenges/:id/invite` | creator, group challenges only | none | 201 `{ url, createdAt }` with `Cache-Control: no-store`; `url` is `APP_URL/invite#inv_...`, the only time the token is returned; any earlier active link is revoked | 400 `Invalid challenge id`; 400 `Turn on Group challenge to create an invite link`; 403 `You can only change your own challenges`; 404 `Challenge not found` |
+| `DELETE /api/challenges/:id/invite` | creator | none | 200 `{ ok: true }`; revokes the active link, also fine when there is none (or the challenge is not a group) | 400; 403; 404 |
+| `GET /api/challenges/:id/members` | creator or member, group challenges only | none | 200 `{ itemCount, members: [{ userId, displayName, avatarUrl, isCreator, isYou, joinedAt, completedAt, unlockedCount }] }`, most unlocked first, then earliest joined, at most 100 | 400; 403 `Join this challenge to see its members` (a public group you have not joined); 404 `Challenge not found` (not visible to you, or not a group) |
+| `POST /api/invites/preview` | signed in | `{ token }` | 200 `{ challenge: { id, name, quote, creatorName, itemCount, participantCount }, alreadyJoined }`; changes nothing | 401; 404 `This invite link is no longer valid` (unknown, malformed, revoked, or no longer a group: all the same) |
+| `POST /api/invites/accept` | signed in | `{ token }` | 200 `{ challengeId }`; joins with the same insert and completion stamping as the Join route, works for private and empty challenges; a member who is already in changes nothing | 401; 404 `This invite link is no longer valid` |
 
 ### Mods, keys and link tokens
 
@@ -334,7 +414,7 @@ These use bash syntax with `\` line continuations. In PowerShell write each comm
 - four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit"; Steam app ids 2000000001 to 2000000004, far above any real app id);
 - three sample users with SteamIDs made of zeros and a final digit (Sample Author, Sample Player, Sample Rival);
 - two mods: Deep Embers (owned by the demo user, with an active and a revoked API key) and Night Shift (owned by Sample Author). No link tokens are seeded and the key plaintexts are thrown away, so nothing secret exists; the Test console makes fresh ones;
-- seven challenges (six public, one private), with joins by the demo user and the sample users.
+- seven challenges (six public, one private), with joins by the demo user and the sample users. "Tide Tamer" (by Sample Author) is a group challenge: its creator, Demo Player, Sample Player and Sample Rival are its four members; Sample Player has 4 of its 5 achievements, Demo Player has 2, and the other two have none. No invite link is seeded; create one from its Members tab.
 
 It also covers edge cases on purpose: hidden achievements (a Steam one with no description, a mod one whose description the demo user cannot read until unlocking it) and an achievement rarer than 0.1%. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` through `POST /api/v1/unlock` and it completes. Dates are computed from the current time, so the data always looks recent. The data itself is in `server/src/seedData.js`; the SQL that loads it is in `server/src/seed.js`. Completion times are never written by hand: the seed runs the same completion statement the app uses.
 
@@ -344,7 +424,7 @@ It also covers edge cases on purpose: hidden achievements (a Steam one with no d
 
 **Target check.** `npm run seed` prints which database it is about to change (`Seeding database "name" on host...`; never the user or password). If the host is not `localhost`, `127.0.0.1` or `::1`, it refuses with exit code 1 unless `SEED_ALLOW_REMOTE=1` is set. It also refuses a URL with a `host` or `hostaddr` query parameter, because `pg` lets those override the host the check looked at. The check is in `server/src/seedTarget.js`.
 
-**The reset button.** `POST /api/demo/reset` runs the same seed from the website, for the signed-in demo user only (403 for anyone else). Because the demo account is shared, any visitor signed in to it can trigger a reset, at most once every two minutes. The cooldown is measured from the demo user's `library_synced_at`, which the seed sets to the current time; the check and the seed run in one transaction under the seed's advisory lock. A reset takes the lock with the "try" form, so one that arrives while another is running is answered 429 at once (`Retry-After: 120`) instead of waiting and holding a database connection: two people pressing the button together give one reset and one 429, never two resets. After a successful reset the button area shows "Sample data reset.", and a Test console left open on a sample mod shows "This mod no longer exists." with a button to choose another the next time it creates a key or link token or the mod is picked again (Send unlock and Get status just log a 401, because the old key is gone). A reset removes exactly what a re-seed removes (see above), including real users' joins and completions in sample challenges and their link tokens for and unlocks of the sample mods. It signs nobody out. A reset running at the same moment as a demo-account unlock (for example from the Test console) can make one of the two fail with a server error; retrying works.
+**The reset button.** `POST /api/demo/reset` runs the same seed from the website, for the signed-in demo user only (403 for anyone else). Because the demo account is shared, any visitor signed in to it can trigger a reset, at most once every two minutes. The cooldown is measured from the demo user's `library_synced_at`, which the seed sets to the current time; the check and the seed run in one transaction under the seed's advisory lock. A reset takes the lock with the "try" form, so one that arrives while another is running is answered 429 at once (`Retry-After: 120`) instead of waiting and holding a database connection: two people pressing the button together give one reset and one 429, never two resets. After a successful reset the button area shows "Sample data reset.", and a Test console left open on a sample mod shows "This mod no longer exists." with a button to choose another the next time it creates a key or link token or the mod is picked again (Send unlock and Get status just log a 401, because the old key is gone). A reset removes exactly what a re-seed removes (see above), including real users' joins and completions in sample challenges and their link tokens for and unlocks of the sample mods. It signs out anyone signed in as a sample player (the three sample users are deleted and recreated, so their sessions go with them), and drops any joins those players made outside the seed; Demo Player and real users stay signed in. A reset running at the same moment as a demo-account unlock (for example from the Test console) can make one of the two fail with a server error; retrying works.
 
 ## Testing
 
@@ -354,8 +434,8 @@ npm test
 
 runs the server tests, then the client tests (so the client tests do not run when a server test fails). It needs the `groupachievements_test` database from the quick start and `TEST_DATABASE_URL` in `.env`.
 
-- **Server** (`server/test/`, Node's built-in test runner, one file at a time): each route test file that uses the database wipes the test database (`DROP SCHEMA public CASCADE`), rebuilds it by running the real migrations and calls the real Express app over HTTP. That is why `TEST_DATABASE_URL` must end in `_test`: the runner refuses anything else. Unit test files (input checks, cookies, secrets, the Steam API and OpenID helpers) call functions directly and do not touch the database. "Fake Steam" is a fake `fetch` function (`server/test/steamFixtures.js`) that the tests install with `app.set('steamFetch', ...)`; it is not a server, and no test calls the real Steam. Covered: sign-in and sessions (including the OpenID checks), the demo reset, sync and its cooldowns, games, challenges (create, edit, items, browse filters, join, completion), mods, keys and link tokens, the public mod API (including the rate limit and 405s), the seed and its target check, the migration runner, and the schema constraints.
-- **Client** (`client/test/`, the same runner): only the pure logic, such as sorting, filtering, formatting, query-string building, grouping and the page load-state rules. No database is needed.
+- **Server** (`server/test/`, Node's built-in test runner, one file at a time): each route test file that uses the database wipes the test database (`DROP SCHEMA public CASCADE`), rebuilds it by running the real migrations and calls the real Express app over HTTP. That is why `TEST_DATABASE_URL` must end in `_test`: the runner refuses anything else. Unit test files (input checks, cookies, secrets, the Steam API and OpenID helpers) call functions directly and do not touch the database. "Fake Steam" is a fake `fetch` function (`server/test/steamFixtures.js`) that the tests install with `app.set('steamFetch', ...)`; it is not a server, and no test calls the real Steam. Covered: sign-in and sessions (including the OpenID checks and sample-player sign-in), group challenges, invite links and the members list, the demo reset, sync and its cooldowns, games, challenges (create, edit, items, browse filters, join, completion), mods, keys and link tokens, the public mod API (including the rate limit and 405s), the seed and its target check, the migration runner, and the schema constraints.
+- **Client** (`client/test/`, the same runner): only the pure logic, such as sorting, filtering, formatting, query-string building, grouping, the page load-state rules and the pending-invite storage helper. No database is needed.
 - **Not covered:** there are no browser, component or end-to-end tests. The UI's behaviour was checked by reading the code and by calling the API, not by automated tests.
 - **Steam sync against real Steam** has only been exercised against the fake `fetch` in the tests. No `STEAM_API_KEY` is configured on the live site yet, so Steam sync there answers 503.
 
@@ -400,7 +480,7 @@ Postgres on Neon, created through the Vercel Marketplace Neon integration and co
 
 ### Running migrations against production
 
-Migrations do not run on deploy; run them from your machine against the direct connection. Production has migrations 001, 002 and 003 applied and has been seeded with the sample data. PowerShell:
+Migrations do not run on deploy; run them from your machine against the direct connection. Production had migrations 001, 002 and 003 applied and was seeded with the sample data when this was last checked; migration 004 (group challenges) is applied the same way, and the seed or **Reset sample data** afterwards loads the seeded group challenge. PowerShell:
 
 ```powershell
 vercel env pull .vercel/.env.production.local --environment=production
@@ -440,6 +520,7 @@ From the repository root, run `vercel deploy --prod` (a recent Vercel CLI is nee
 - **Progress computed, completion stored.** Counting on read can never drift from the data; only the completion moment is stored, because "when" cannot be recomputed.
 - **One game per sync request,** because of serverless time limits; the browser drives the loop.
 - **Demo account and seed** so the whole app can be graded without Steam or a public profile.
+- **Group challenges by invite link** (beyond the proposal, added by the owner's decision): membership reuses `challenge_participants`, the link token is stored only as a hash and travels in the URL fragment and a POST body, and Postgres enforces one active link per challenge (see [Group challenges](#group-challenges)).
 
 **Known limitations** (all deliberate or accepted, and true of the current code)
 
@@ -458,7 +539,12 @@ From the repository root, run `vercel deploy --prod` (a recent Vercel CLI is nee
 - **A game that has only mod achievements** does not appear in the challenge editor's game picker, which lists games with synced Steam achievements.
 - **Not verified against real Steam.** The sync code has only run against the fake `fetch` in the tests, because no `STEAM_API_KEY` is configured on the live site yet.
 - **No browser tests;** the UI has automated tests for its pure logic only.
-- **Stretch features were not built.** The proposal's ratings and comments, leaderboards and AI suggestions are not part of this project.
+- **Stretch features were not built.** The proposal's ratings and comments, leaderboards and AI suggestions are not part of this project. Group challenges are the one social feature that was added.
+- **Invite links are shown once.** Only a hash is stored, so a lost link cannot be shown again; the creator makes a new one, which revokes the old one.
+- **Invite links never expire** and have no use limit; they work until revoked or until group is turned off.
+- **A creator cannot remove a member.** Members can only leave. In a private group they then need the link again.
+- **A reset signs out sample players.** It deletes and recreates the three sample users, so anyone signed in as one is signed out, and joins they made outside the seed are dropped. Demo Player stays signed in.
+- **Sample-player sign-in is public.** It is available in production like the demo account, so any visitor can edit a sample player's seeded challenges and mod until the sample data is reset.
 - **The challenge editor does not guard in-app navigation.** The browser asks before a reload or tab close with unsaved changes, but leaving through a link inside the app discards them without asking.
 - **A library sync never removes games** the user no longer owns; they stay in the Library.
 - **A new Steam user is named "Steam user NNNN"** (the last four digits of the SteamID) until the first **Sync library** fetches the real name.
