@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { config } from '../src/env.js';
 import { pool } from '../src/db.js';
+import { runSeed } from '../src/seed.js';
 import { startTestServer, resetDatabase, cookieFrom, createSteamUserSession } from './helpers.js';
 import {
   fakeSteam, summaryBody, ownedGamesBody, privateOwnedGamesBody, schemaBody, noAchievementsSchemaBody,
@@ -506,4 +507,19 @@ test('a non-array games list from Steam is a 502 and stores nothing', async () =
   const res = await post('/api/sync', await signInSteamUser());
   assert.equal(res.status, 502);
   assert.equal(await count('games'), 0);
+});
+
+test('POST /api/sync as a sample player is 400 and never calls Steam', async () => {
+  await runSeed(pool);
+  const fake = steamWith();
+  const login = await fetch(`${server.url}/api/auth/demo`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona: 'player' }),
+  });
+  const cookie = cookieFrom(login);
+  for (const path of ['/api/sync', '/api/sync/620']) {
+    const res = await post(path, cookie);
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: 'The demo account uses sample data and cannot sync with Steam' });
+  }
+  assert.equal(fake.calls.length, 0);
 });

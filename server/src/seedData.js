@@ -136,7 +136,7 @@ export const challenges = [
     joins: [{ user: 'player', daysAgo: 16 }, { user: 'rival', daysAgo: 19 }],
   },
   {
-    key: 'B', creator: 'author', name: 'Tide Tamer', difficulty: 3, isPublic: true, daysAgo: 28,
+    key: 'B', creator: 'author', name: 'Tide Tamer', difficulty: 3, isPublic: true, isGroup: true, daysAgo: 28,
     quote: 'Keep the station afloat.',
     tags: ['exploration'],
     items: [
@@ -144,7 +144,9 @@ export const challenges = [
       { achievement: 'tidewrack:ACH_SIGNAL_LOST' }, { achievement: 'tidewrack:ACH_DEEP_SCAN' },
       { achievement: 'tidewrack:ACH_NO_LEAKS', note: 'Rarest of the five.' },
     ],
-    joins: [{ user: 'demo', daysAgo: 7 }, { user: 'player', daysAgo: 12 }],
+    joins: [
+      { user: 'author', daysAgo: 30 }, { user: 'demo', daysAgo: 7 }, { user: 'player', daysAgo: 12 }, { user: 'rival', daysAgo: 5 },
+    ],
   },
   {
     key: 'C', creator: 'author', name: 'Ember Ascent', difficulty: 1, isPublic: true, daysAgo: 26,

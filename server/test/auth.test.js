@@ -5,6 +5,7 @@ import express from 'express';
 import app from '../src/app.js';
 import { pool } from '../src/db.js';
 import { loadUser, requireUser } from '../src/middleware/auth.js';
+import { runSeed } from '../src/seed.js';
 import { startTestServer, resetDatabase, cookieFrom, createSteamUserSession } from './helpers.js';
 
 let server;
@@ -139,4 +140,63 @@ test('requireUser answers 401 JSON when signed out', async () => {
   } finally {
     await tinyServer.close();
   }
+});
+
+// Sample-player sign-in: POST /api/auth/demo with { persona } picks one of the three seeded users.
+const personaLogin = (body) => fetch(`${server.url}/api/auth/demo`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+test('demo login without a persona is Demo Player and not a sample user', async () => {
+  const { user } = await (await demoLogin()).json();
+  assert.equal(user.displayName, 'Demo Player');
+  assert.equal(user.isDemo, true);
+  assert.equal(user.isSample, false);
+  for (const body of [{}, { persona: undefined }]) {
+    const again = (await (await personaLogin(body)).json()).user;
+    assert.equal(again.id, user.id);
+    assert.equal(again.isSample, false);
+  }
+});
+
+test('a persona signs in as that seeded user, and /api/me agrees', async () => {
+  await runSeed(pool);
+  const names = { author: 'Sample Author', player: 'Sample Player', rival: 'Sample Rival' };
+  for (const [persona, displayName] of Object.entries(names)) {
+    const res = await personaLogin({ persona });
+    assert.equal(res.status, 200);
+    const { user } = await res.json();
+    assert.equal(user.displayName, displayName);
+    assert.equal(user.isDemo, false);
+    assert.equal(user.isSample, true);
+    const mine = (await (await me(cookieFrom(res))).json()).user;
+    assert.deepEqual(mine, user);
+  }
+});
+
+test('an unknown or non-string persona is 400 and creates no session', async () => {
+  await runSeed(pool);
+  const before = (await pool.query('SELECT count(*)::int AS n FROM sessions')).rows[0].n;
+  for (const persona of ['nobody', 'demo', '', 7, null, ['author'], { key: 'author' }]) {
+    const res = await personaLogin({ persona });
+    assert.equal(res.status, 400, JSON.stringify(persona));
+    assert.deepEqual(await res.json(), { error: 'Unknown sample player' });
+  }
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM sessions')).rows[0].n, before);
+});
+
+test('a persona before the seed is 404 and creates no user', async () => {
+  await pool.query('TRUNCATE users, games RESTART IDENTITY CASCADE');
+  const res = await personaLogin({ persona: 'author' });
+  assert.equal(res.status, 404);
+  assert.deepEqual(await res.json(), { error: 'Sample players are not set up. Run the seed first.' });
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n, 0);
+});
+
+test('a real Steam user has isSample false', async () => {
+  const { cookie } = await createSteamUserSession('76561198000000001');
+  const { user } = await (await me(cookie)).json();
+  assert.equal(user.isSample, false);
 });

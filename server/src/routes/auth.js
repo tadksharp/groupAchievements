@@ -8,6 +8,7 @@ import {
   clearedSessionCookie, clearedStateCookie, parseCookies, sessionCookie, stateCookie, STATE_COOKIE,
 } from '../cookies.js';
 import { createSession, deleteSession, toUser, SESSION_TTL_SECONDS } from '../sessions.js';
+import { users as sampleUsers } from '../seedData.js';
 
 const router = Router();
 
@@ -22,7 +23,21 @@ export async function startSession(req, res, userId) {
 
 // The unique partial index users_single_demo allows only one demo row, so this is an
 // upsert: first call creates it, later calls hit ON CONFLICT and just return the row.
+// An optional body { persona } signs in as one of the three seeded sample users instead. That branch only
+// looks the user up by its fixed SteamID; it never creates one, so it cannot make a user the seed did not.
 router.post('/auth/demo', async (req, res) => {
+  const persona = req.body?.persona; // the body may be missing entirely
+  if (persona !== undefined) {
+    const sample = sampleUsers.find((u) => u.key === persona); // === so a non-string never matches
+    if (!sample) return res.status(400).json({ error: 'Unknown sample player' });
+    const found = await query(
+      'SELECT id, steam_id, display_name, avatar_url, is_demo FROM users WHERE steam_id = $1', [sample.steamId]);
+    if (!found.rows[0]) {
+      return res.status(404).json({ error: 'Sample players are not set up. Run the seed first.' });
+    }
+    await startSession(req, res, found.rows[0].id);
+    return res.json({ user: toUser(found.rows[0]) });
+  }
   const { rows } = await query(
     `INSERT INTO users (display_name, is_demo) VALUES ('Demo Player', true)
      ON CONFLICT (is_demo) WHERE is_demo

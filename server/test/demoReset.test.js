@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { pool } from '../src/db.js';
 import { SAMPLE_APP_ID_MIN } from '../src/seedData.js';
+import { runSeed } from '../src/seed.js';
 import { startTestServer, resetDatabase, cookieFrom, createSteamUserSession } from './helpers.js';
 
 let server;
@@ -87,4 +88,15 @@ test('a reset signs nobody out and removes changes the demo user made', async ()
     const me = await (await fetch(`${server.url}/api/me`, { headers: { cookie: c } })).json();
     assert.equal(me.user.isDemo, true);
   }
+});
+
+test('a sample player is 403 and the sample world is untouched', async () => {
+  await runSeed(pool);
+  const login = await fetch(`${server.url}/api/auth/demo`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ persona: 'author' }),
+  });
+  const res = await reset(cookieFrom(login));
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: 'Only the demo account can reset the sample data' });
+  assert.equal(await sampleGames(), 4);
 });

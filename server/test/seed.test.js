@@ -211,3 +211,17 @@ test('the sample data covers rare, hidden and per-player library cases', async (
                             JOIN achievements a ON a.id = ua.achievement_id AND a.source = 'steam'
                            WHERE NOT EXISTS (SELECT 1 FROM user_games ug WHERE ug.user_id = ua.user_id AND ug.game_id = a.game_id)`), 0);
 });
+
+test('Tide Tamer is a group with its four participants and no invite link', async () => {
+  const bGroup = async () => (await pool.query(
+    `SELECT c.is_group, array_agg(u.display_name ORDER BY u.display_name) AS names,
+            (SELECT count(*)::int FROM challenge_invites) AS invites
+       FROM challenges c JOIN challenge_participants p ON p.challenge_id = c.id JOIN users u ON u.id = p.user_id
+      WHERE c.name = 'Tide Tamer' GROUP BY c.id`)).rows[0];
+  const expected = { is_group: true, names: ['Demo Player', 'Sample Author', 'Sample Player', 'Sample Rival'], invites: 0 };
+  await runSeed(pool);
+  assert.deepEqual(await bGroup(), expected);
+  await runSeed(pool); // twice gives the same result
+  assert.deepEqual(await bGroup(), expected);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM challenges WHERE is_group`)).rows[0].n, 1);
+});

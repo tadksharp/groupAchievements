@@ -21,9 +21,10 @@ function steamErrorToJson(err, res) {
   res.status(known[0]).json({ error: known[1] });
 }
 
-// The demo account has no SteamID, so it can never sync. Checked first, before any Steam call.
+// The demo account has no SteamID and the sample players' SteamIDs are fake, so neither can sync.
+// Checked first, before any Steam call.
 function rejectDemo(req, res, next) {
-  if (req.user.isDemo) {
+  if (req.user.isDemo || req.user.isSample) {
     return res.status(400).json({ error: 'The demo account uses sample data and cannot sync with Steam' });
   }
   next();

@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { query } from './db.js';
 import { config } from './env.js';
+import { SAMPLE_STEAM_IDS } from './seedData.js';
 
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
@@ -48,6 +49,7 @@ export function toUser(row) {
     displayName: row.display_name,
     avatarUrl: row.avatar_url,
     isDemo: row.is_demo,
+    isSample: SAMPLE_STEAM_IDS.includes(row.steam_id), // one of the three seeded sample players
   };
 }
 

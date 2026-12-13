@@ -140,9 +140,9 @@ export async function seedWorld(client) {
   // Challenges with their items (positions start at 0), tags and participants.
   for (const c of challenges) {
     const { rows } = await client.query(
-      `INSERT INTO challenges (creator_id, name, quote, difficulty, is_public, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, now() - make_interval(days => $6::int), now() - make_interval(days => $6::int)) RETURNING id`,
-      [ids.users.get(c.creator), c.name, c.quote, c.difficulty, c.isPublic, c.daysAgo]);
+      `INSERT INTO challenges (creator_id, name, quote, difficulty, is_public, is_group, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now() - make_interval(days => $7::int), now() - make_interval(days => $7::int)) RETURNING id`,
+      [ids.users.get(c.creator), c.name, c.quote, c.difficulty, c.isPublic, c.isGroup ?? false, c.daysAgo]);
     const id = rows[0].id;
     ids.challenges.set(c.key, id);
     for (const [position, item] of c.items.entries()) {
