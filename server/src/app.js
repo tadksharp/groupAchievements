@@ -6,6 +6,7 @@ import syncRouter from './routes/sync.js';
 import gamesRouter from './routes/games.js';
 import browseRouter from './routes/browse.js';
 import challengesRouter from './routes/challenges.js';
+import invitesRouter from './routes/invites.js';
 import modsRouter from './routes/mods.js';
 import modKeysRouter from './routes/modKeys.js';
 import linkTokensRouter from './routes/linkTokens.js';
@@ -31,6 +32,7 @@ app.use('/api', syncRouter);
 app.use('/api', gamesRouter);
 app.use('/api', browseRouter); // before challengesRouter: /challenges/filters must not match /challenges/:id
 app.use('/api', challengesRouter);
+app.use('/api', invitesRouter); // /invites/* and /challenges/:id/invite: no existing route matches either
 app.use('/api', demoRouter);
 app.use('/api', modsRouter);
 app.use('/api', modKeysRouter);

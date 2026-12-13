@@ -1,6 +1,7 @@
 // The SQL statements for /api/challenges (the small one-line ones live in the route file), plus toChallenge,
 // which loads a challenge's items and maps the rows to the JSON the client gets (it runs ITEMS_SQL itself).
 import { query } from './db.js';
+import { ACTIVE_INVITE_SQL } from './inviteQueries.js';
 
 export const MINE_SQL = `
 SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.is_group, c.updated_at,
@@ -67,6 +68,9 @@ export const INSERT_TAGS_SQL = 'INSERT INTO challenge_tags (challenge_id, tag) S
 // Database row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH.
 export async function toChallenge(row, viewerId) {
   const items = await query(ITEMS_SQL, [row.id, viewerId]);
+  // Only the creator of a group challenge sees invite info (when the link was made); everyone else gets no key at all.
+  const showInvite = row.creator_id === viewerId && row.is_group;
+  const invite = showInvite ? (await query(ACTIVE_INVITE_SQL, [row.id])).rows[0] : undefined;
   return {
     id: row.id,
     name: row.name,
@@ -74,6 +78,8 @@ export async function toChallenge(row, viewerId) {
     difficulty: row.difficulty,
     isPublic: row.is_public,
     isGroup: row.is_group,
+    // JSON.stringify drops a key whose value is undefined
+    invite: showInvite ? (invite ? { createdAt: invite.created_at } : null) : undefined,
     tags: row.tags,
     creatorName: row.creator_name,
     isOwner: row.creator_id === viewerId,
