@@ -198,3 +198,21 @@ SELECT pg.steam_appid AS app_id, pg.name,
  WHERE c.is_public AND pg.steam_appid IS NOT NULL
  GROUP BY pg.id, pg.steam_appid, pg.name
  ORDER BY pg.name, pg.steam_appid`;
+
+// One row per participant of challenge $1, with how many of the challenge's current items they own.
+// $2 is the viewer (for isYou). Most unlocked first, then earliest joined; userId makes the order stable.
+export const MEMBERS_SQL = `
+SELECT u.id AS user_id, u.display_name, u.avatar_url, p.joined_at, p.completed_at,
+       (u.id = c.creator_id) AS is_creator,
+       (u.id = $2) AS is_you,
+       -- correlated subquery: counts only achievements that are items of THIS challenge
+       (SELECT count(*)::int
+          FROM challenge_items ci
+          JOIN user_achievements ua ON ua.achievement_id = ci.achievement_id AND ua.user_id = u.id
+         WHERE ci.challenge_id = c.id) AS unlocked_count
+  FROM challenge_participants p
+  JOIN challenges c ON c.id = p.challenge_id
+  JOIN users u ON u.id = p.user_id
+ WHERE p.challenge_id = $1
+ ORDER BY unlocked_count DESC, p.joined_at ASC, u.id ASC
+ LIMIT 100`;
