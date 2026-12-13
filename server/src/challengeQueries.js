@@ -3,7 +3,7 @@
 import { query } from './db.js';
 
 export const MINE_SQL = `
-SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
+SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.is_group, c.updated_at,
        -- subqueries instead of two JOINs: joining tags AND items would repeat every item once per tag
        (SELECT count(*)::int FROM challenge_items ci WHERE ci.challenge_id = c.id) AS item_count,
        ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags
@@ -12,7 +12,7 @@ SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
  ORDER BY c.updated_at DESC, c.id DESC`;
 
 export const CHALLENGE_SQL = `
-SELECT c.id, c.creator_id, c.name, c.quote, c.difficulty, c.is_public, c.created_at, c.updated_at,
+SELECT c.id, c.creator_id, c.name, c.quote, c.difficulty, c.is_public, c.is_group, c.created_at, c.updated_at,
        u.display_name AS creator_name,
        ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags,
        cp.joined_at, cp.completed_at,
@@ -45,15 +45,15 @@ SELECT ci.achievement_id, ci.position, ci.note,
 
 // A new row gets every field (the defaults were filled in by parseChallengeFields).
 export const INSERT_SQL = `
-INSERT INTO challenges (creator_id, name, quote, difficulty, is_public)
-VALUES ($1, $2, $3, $4, $5) RETURNING id`;
+INSERT INTO challenges (creator_id, name, quote, difficulty, is_public, is_group)
+VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`;
 
 // COALESCE($n, column): a field the client did not send is passed as null and keeps its stored value.
 // (false and '' are not null, so they still overwrite.) updated_at always moves forward.
 export const UPDATE_SQL = `
 UPDATE challenges
    SET name = COALESCE($2, name), quote = COALESCE($3, quote), difficulty = COALESCE($4, difficulty),
-       is_public = COALESCE($5, is_public), updated_at = now()
+       is_public = COALESCE($5, is_public), is_group = COALESCE($7, is_group), updated_at = now()
  -- creator_id repeats the ownership rule, so the write itself cannot touch someone else's row
  WHERE id = $1 AND creator_id = $6
 RETURNING id`;
@@ -73,6 +73,7 @@ export async function toChallenge(row, viewerId) {
     quote: row.quote,
     difficulty: row.difficulty,
     isPublic: row.is_public,
+    isGroup: row.is_group,
     tags: row.tags,
     creatorName: row.creator_name,
     isOwner: row.creator_id === viewerId,
@@ -126,7 +127,7 @@ SELECT $1, t.achievement_id, t.ord - 1, t.note
 
 // Browse and "joined" lists share one statement; $5 (joined) picks which WHERE branch applies.
 export const BROWSE_SQL = `
-SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.updated_at,
+SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.is_group, c.updated_at,
        u.display_name AS creator_name,
        (c.creator_id = $1) AS is_owner,
        -- correlated subqueries: each count is computed on its own, so they cannot multiply each other

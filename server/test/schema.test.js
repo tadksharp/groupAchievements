@@ -26,10 +26,10 @@ async function makeAchievement(gameId, apiName = 'ACH_1') {
   return rows[0].id;
 }
 
-test('all 14 app tables (plus schema_migrations) exist', async () => {
+test('all 15 app tables (plus schema_migrations) exist', async () => {
   const { rows } = await q("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
   assert.deepEqual(rows.map((r) => r.table_name), [
-    'achievements', 'api_keys', 'api_rate_limits', 'challenge_items', 'challenge_participants', 'challenge_tags',
+    'achievements', 'api_keys', 'api_rate_limits', 'challenge_invites', 'challenge_items', 'challenge_participants', 'challenge_tags',
     'challenges', 'games', 'link_tokens', 'mods', 'schema_migrations', 'sessions',
     'user_achievements', 'user_games', 'users',
   ]);
@@ -151,4 +151,24 @@ test('users.library_synced_at exists and defaults to NULL', async () => {
   const userId = await makeUser('76561198000000008');
   const { rows } = await q('SELECT library_synced_at FROM users WHERE id = $1', [userId]);
   assert.equal(rows[0].library_synced_at, null);
+});
+
+test('challenges.is_group defaults to false', async () => {
+  const userId = await makeUser('76561198000000009');
+  const { rows } = await q("INSERT INTO challenges (creator_id, name) VALUES ($1, 'C') RETURNING is_group", [userId]);
+  assert.equal(rows[0].is_group, false);
+});
+
+test('challenge_invites: only one un-revoked link per challenge; deleting the challenge deletes its links', async () => {
+  const userId = await makeUser('76561198000000010');
+  const { rows } = await q("INSERT INTO challenges (creator_id, name) VALUES ($1, 'C') RETURNING id", [userId]);
+  const id = rows[0].id;
+  const add = (hash) => q('INSERT INTO challenge_invites (challenge_id, token_hash) VALUES ($1, $2)', [id, hash]);
+  await add('hash-1');
+  await assert.rejects(add('hash-2'), (err) => err.code === '23505' && err.constraint === 'challenge_invites_one_active');
+  // a revoked link does not count, so a new one is allowed
+  await q("UPDATE challenge_invites SET revoked_at = now() WHERE token_hash = 'hash-1'");
+  await add('hash-2');
+  await q('DELETE FROM challenges WHERE id = $1', [id]);
+  assert.equal((await q('SELECT count(*)::int AS n FROM challenge_invites')).rows[0].n, 0);
 });

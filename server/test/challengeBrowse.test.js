@@ -74,7 +74,7 @@ test('lists public challenges with items, newest update first', async () => {
   assert.ok(!Number.isNaN(Date.parse(updatedAt)));
   assert.deepEqual(rest, {
     id: newer, name: 'Newer', quote: '', difficulty: 4, tags: ['co-op', 'speedrun'], gameNames: ['Alpha'],
-    creatorName: 'Other', isOwner: false, itemCount: 2, unlockedCount: 1, participantCount: 1, joined: false, completedAt: null, isPublic: true,
+    creatorName: 'Other', isOwner: false, itemCount: 2, unlockedCount: 1, participantCount: 1, joined: false, completedAt: null, isPublic: true, isGroup: false,
   });
 });
 

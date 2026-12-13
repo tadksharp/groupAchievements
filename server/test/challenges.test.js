@@ -77,7 +77,7 @@ test('create with only a name uses the defaults', async () => {
   assert.equal(typeof id, 'number');
   assert.ok(!Number.isNaN(Date.parse(createdAt)) && !Number.isNaN(Date.parse(updatedAt)));
   assert.deepEqual(rest, {
-    name: 'Speedrun', quote: '', difficulty: 3, isPublic: false, tags: [], items: [], creatorName: 'Ada', isOwner: true,
+    name: 'Speedrun', quote: '', difficulty: 3, isPublic: false, isGroup: false, tags: [], items: [], creatorName: 'Ada', isOwner: true,
     joined: false, joinedAt: null, completedAt: null, participantCount: 0, itemCount: 0, unlockedCount: 0,
   });
 });
@@ -112,8 +112,8 @@ test('mine lists only my challenges, newest update first', async () => {
   assert.equal(res.status, 200);
   const { challenges } = await res.json();
   assert.deepEqual(challenges.map(({ updatedAt, ...c }) => c), [
-    { id: second, name: 'Second', quote: '', difficulty: 3, isPublic: true, tags: ['a', 'b'], itemCount: 0 },
-    { id: first, name: 'First', quote: '', difficulty: 3, isPublic: false, tags: [], itemCount: 0 },
+    { id: second, name: 'Second', quote: '', difficulty: 3, isPublic: true, isGroup: false, tags: ['a', 'b'], itemCount: 0 },
+    { id: first, name: 'First', quote: '', difficulty: 3, isPublic: false, isGroup: false, tags: [], itemCount: 0 },
   ]);
 });
 

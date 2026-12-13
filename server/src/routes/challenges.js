@@ -43,14 +43,25 @@ async function sendChallenge(res, status, id, viewerId) {
   res.status(status).json({ challenge: await toChallenge(rows[0], viewerId) });
 }
 
+// Adds the creator as a participant (a second call changes nothing) and stamps them complete if they already own every item.
+async function joinCreator(client, userId, challengeId) {
+  await client.query(
+    'INSERT INTO challenge_participants (challenge_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [challengeId, userId]);
+  await stampCompletions(client, { userId, challengeId });
+}
+
 router.post('/challenges', requireUser, async (req, res) => {
   const { fields, error } = parseChallengeFields(req.body, { partial: false });
   if (error) return res.status(400).json({ error });
 
   // The challenge row and its tags are saved together or not at all.
   const id = await inTransaction(async (client) => {
-    const { rows } = await client.query(INSERT_SQL, [req.user.id, fields.name, fields.quote, fields.difficulty, fields.isPublic]);
+    const { rows } = await client.query(INSERT_SQL, [
+      req.user.id, fields.name, fields.quote, fields.difficulty, fields.isPublic, fields.isGroup,
+    ]);
     await client.query(INSERT_TAGS_SQL, [rows[0].id, fields.tags]);
+    // A group always starts with its creator in it.
+    if (fields.isGroup) await joinCreator(client, req.user.id, rows[0].id);
     return rows[0].id;
   });
   await sendChallenge(res, 201, id, req.user.id);
@@ -66,6 +77,7 @@ router.get('/challenges/mine', requireUser, async (req, res) => {
       quote: r.quote,
       difficulty: r.difficulty,
       isPublic: r.is_public,
+      isGroup: r.is_group,
       tags: r.tags,
       itemCount: r.item_count,
       updatedAt: r.updated_at,
@@ -92,14 +104,25 @@ router.patch('/challenges/:id', requireUser, async (req, res) => {
 
   try {
     await inTransaction(async (client) => {
+      // Lock the row and read the stored flag first, so we can tell an off-to-on change from a repeat save.
+      const current = await client.query(
+        'SELECT is_group FROM challenges WHERE id = $1 AND creator_id = $2 FOR UPDATE', [id, req.user.id]);
+      if (current.rowCount === 0) throw new SaveRefused(404, 'Challenge not found');
+      const wasGroup = current.rows[0].is_group;
       const updated = await client.query(UPDATE_SQL, [
         id, fields.name ?? null, fields.quote ?? null, fields.difficulty ?? null, fields.isPublic ?? null, req.user.id,
+        fields.isGroup ?? null,
       ]);
       // Gone (or no longer mine) since the check above: stop and roll back before the tag insert hits a foreign key.
       if (updated.rowCount === 0) throw new SaveRefused(404, 'Challenge not found');
       if (fields.tags !== undefined) {
         await client.query('DELETE FROM challenge_tags WHERE challenge_id = $1', [id]);
         await client.query(INSERT_TAGS_SQL, [id, fields.tags]);
+      }
+      // Off to on: the creator joins. On to off: the invite link stops working (members stay joined).
+      if (fields.isGroup === true && !wasGroup) await joinCreator(client, req.user.id, id);
+      if (fields.isGroup === false && wasGroup) {
+        await client.query('UPDATE challenge_invites SET revoked_at = now() WHERE challenge_id = $1 AND revoked_at IS NULL', [id]);
       }
     });
   } catch (err) {

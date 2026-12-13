@@ -20,6 +20,7 @@ const checkQuote = (v) =>
 const checkDifficulty = (v) =>
   Number.isInteger(v) && v >= 1 && v <= 5 ? { value: v } : { error: 'Difficulty must be a whole number from 1 to 5' };
 const checkIsPublic = (v) => (typeof v === 'boolean' ? { value: v } : { error: 'isPublic must be true or false' });
+const checkIsGroup = (v) => (typeof v === 'boolean' ? { value: v } : { error: 'isGroup must be true or false' });
 const checkTags = (v) => {
   const badTag = { error: 'Tags are 1 to 30 characters: letters, numbers and hyphens, starting with a letter or number' };
   if (!Array.isArray(v)) return badTag;
@@ -40,6 +41,7 @@ const FIELDS = {
   quote: [checkQuote, ''],
   difficulty: [checkDifficulty, 3],
   isPublic: [checkIsPublic, false],
+  isGroup: [checkIsGroup, false],
   tags: [checkTags, []],
 };
 

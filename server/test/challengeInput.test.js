@@ -15,8 +15,17 @@ test('the body must be a plain object', () => {
 
 test('create with only a name fills in the defaults', () => {
   assert.deepEqual(create({ name: 'Speedrun' }), {
-    fields: { name: 'Speedrun', quote: '', difficulty: 3, isPublic: false, tags: [] },
+    fields: { name: 'Speedrun', quote: '', difficulty: 3, isPublic: false, isGroup: false, tags: [] },
   });
+});
+
+test('isGroup must be a boolean and defaults to false on create', () => {
+  assert.equal(create({ name: 'A', isGroup: true }).fields.isGroup, true);
+  assert.equal(create({ name: 'A' }).fields.isGroup, false);
+  assert.equal(patch({ name: 'A' }).fields.isGroup, undefined);
+  for (const bad of ['yes', 1, null, 0]) {
+    assert.deepEqual(create({ name: 'A', isGroup: bad }), { error: 'isGroup must be true or false' });
+  }
 });
 
 test('unknown keys are ignored', () => {
