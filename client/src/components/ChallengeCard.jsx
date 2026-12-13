@@ -10,6 +10,7 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
   if (c.itemCount !== undefined) facts.push(`${c.itemCount} ${c.itemCount === 1 ? 'achievement' : 'achievements'}`);
   if (c.participantCount !== undefined) facts.push(`${c.participantCount} joined`);
   if (c.isPublic !== undefined) facts.push(c.isPublic ? 'Public' : 'Private');
+  if (c.isGroup) facts.push('Group');
 
   const showProgress = c.joined === true && c.unlockedCount !== undefined;
   const percent = showProgress ? completionPercent(c.unlockedCount, c.itemCount) : 0;

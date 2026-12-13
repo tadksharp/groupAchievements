@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { initials } from '../lib/format.js';
+import { usesSampleData } from '../lib/user.js';
 
 export default function Layout() {
   const { user, error, loading, refresh, logout } = useAuth();
@@ -52,7 +53,7 @@ export default function Layout() {
               <div className="header-user">
                 <span className="avatar" aria-hidden="true">{initials(user.displayName)}</span>
                 <span className="user-name">{user.displayName}</span>
-                {user.isDemo && <span className="pill">Demo</span>}
+                {usesSampleData(user) && <span className="pill">Demo</span>}
                 <button type="button" className="secondary compact" onClick={handleSignOut} disabled={signingOut}>
                   {signingOut ? 'Signing out…' : 'Sign out'}
                 </button>

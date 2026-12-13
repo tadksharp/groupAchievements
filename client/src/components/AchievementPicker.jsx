@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import AchievementRow from './AchievementRow.jsx';
 import { DEMO_LIBRARY_MESSAGE } from '../lib/messages.js';
+import { usesSampleData } from '../lib/user.js';
 
 export const MAX_ITEMS = 100; // same limit the server enforces
 
@@ -63,7 +64,7 @@ export default function AchievementPicker({ selectedIds, onAdd }) {
   if (games.length === 0) {
     return (
       <p className="muted">
-        {user.isDemo ? DEMO_LIBRARY_MESSAGE : (
+        {usesSampleData(user) ? DEMO_LIBRARY_MESSAGE : (
           <>Your library has no games with achievements yet. Sync your games on the <Link to="/library">Library page</Link> first.</>
         )}
       </p>

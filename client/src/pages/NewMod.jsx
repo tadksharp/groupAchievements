@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { DEMO_LIBRARY_MESSAGE } from '../lib/messages.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
+import { usesSampleData } from '../lib/user.js';
 
 export default function NewMod() {
   const { user, refresh } = useAuth();
@@ -33,7 +34,7 @@ export default function NewMod() {
       <section>
         {backLink}
         <h1 className="page-title">Register a mod</h1>
-        {user.isDemo ? (
+        {usesSampleData(user) ? (
           <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>
         ) : (
           <p>A mod belongs to a game in your library. Sync your library first. <Link to="/library">Go to Library</Link></p>

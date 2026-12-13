@@ -910,3 +910,49 @@ a + .page-title { margin-top: 12px; }
 /* ---- Not found ---- */
 /* The notice, centred with room above and below. */
 .not-found { margin: 72px auto; }
+
+/* ---- Group challenges ---- */
+/* The tab track under the hero: the same pill track as the header's .nav-tabs, built from buttons. */
+.challenge-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 24px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: 999px;
+}
+
+.challenge-tabs button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.challenge-tabs button:hover:not(:disabled) { background: transparent; color: var(--text); }
+
+.challenge-tabs button[aria-selected="true"],
+.challenge-tabs button[aria-selected="true"]:hover:not(:disabled) {
+  background: var(--raised-2);
+  color: var(--text);
+}
+
+/* Space between the tab track (or the hero) and the panel below it. */
+.challenge-tabs + [role="tabpanel"] { margin-top: 8px; }
+
+.invite-panel { margin: 16px 0; }
+
+.member-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A profile picture fills the same circle as the initials. */
+img.avatar { object-fit: cover; }
+
+.member-card .progress { margin-top: 8px; }

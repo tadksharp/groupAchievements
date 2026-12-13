@@ -37,6 +37,15 @@ export default function ChallengeDetailsForm({ value, onChange, children }) {
         />
         Public: anyone can find and join this challenge
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.isGroup}
+          onChange={(e) => onChange({ ...value, isGroup: e.target.checked })}
+        />
+        Group challenge: invite friends with a link
+      </label>
+      <p className="muted">Members can see each other's progress.</p>
       {children}
     </div>
   );

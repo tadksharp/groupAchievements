@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
-export const EMPTY_DETAILS = { name: '', quote: '', difficulty: 3, isPublic: false, tagsText: '' };
+export const EMPTY_DETAILS = { name: '', quote: '', difficulty: 3, isPublic: false, isGroup: false, tagsText: '' };
 
 // The form's text box holds "a, b"; the API wants ["a", "b"]. The server does the real validation.
 function parseTags(text) {
@@ -18,13 +18,14 @@ export function detailsToBody(details) {
     quote: details.quote,
     difficulty: Number(details.difficulty), // a <select> gives a string
     isPublic: details.isPublic,
+    isGroup: details.isGroup,
     tags: parseTags(details.tagsText),
   };
 }
 
 function toDetails(challenge) {
-  const { name, quote, difficulty, isPublic, tags } = challenge;
-  return { name, quote, difficulty, isPublic, tagsText: tags.join(', ') };
+  const { name, quote, difficulty, isPublic, isGroup, tags } = challenge;
+  return { name, quote, difficulty, isPublic, isGroup, tagsText: tags.join(', ') };
 }
 
 // Keep only what the editor shows and edits; the server's items carry more.

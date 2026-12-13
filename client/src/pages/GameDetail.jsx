@@ -10,6 +10,7 @@ import { completionPercent, firstLetter, formatPlaytime } from '../lib/format.js
 import { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
 import { FILTERS, SORTS, filterAndSort } from '../lib/sortAchievements.js';
 import { groupByMod } from '../lib/groupByMod.js';
+import { usesSampleData } from '../lib/user.js';
 
 // The key makes React start with fresh state (filters, errors) whenever the game in the URL changes.
 export default function GameDetail() {
@@ -118,7 +119,7 @@ function GameDetailPage({ appId }) {
             <ProgressBar percent={percent} label={`${game.name} completion`} />
           </div>
         )}
-        {!user.isDemo && (
+        {!usesSampleData(user) && (
           <button type="button" className="game-hero-sync" onClick={syncGame} disabled={syncing}>
             {syncing ? 'Syncing…' : 'Sync this game'}
           </button>

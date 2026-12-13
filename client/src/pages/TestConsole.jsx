@@ -5,6 +5,7 @@ import ConsoleSession from '../components/ConsoleSession.jsx';
 import ResetSampleData from '../components/ResetSampleData.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApiLoad } from '../lib/useApiLoad.js';
+import { usesSampleData } from '../lib/user.js';
 
 export default function TestConsole() {
   const { user } = useAuth();
@@ -30,7 +31,7 @@ export default function TestConsole() {
       {/* A reset gives the sample mods new ids, so clear the selection and refresh the list. Quietly: reload() would
           replace the page with "Loading mods…" and unmount this button, and with it the "Sample data reset." message. */}
       <ResetSampleData onDone={() => { choose(''); mods.reloadQuietly(); }} />
-      {user.isDemo && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one. Earlier visitors may already have unlocked the sample achievements.</p>}
+      {usesSampleData(user) && <p className="muted">The demo account is shared: if your key or token stops working, someone else replaced it. Create a new one. Earlier visitors may already have unlocked the sample achievements.</p>}
 
       <h2 className="section-title">1. Mod</h2>
       {list.length === 0 ? (

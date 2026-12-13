@@ -1,13 +1,15 @@
 // Challenge Detail (/challenges/:id): the challenge, the viewer's own progress, and join / leave.
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import ChallengeItemRow from '../components/ChallengeItemRow.jsx';
+import MembersTab from '../components/MembersTab.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
 import RefreshFailedNotice from '../components/RefreshFailedNotice.jsx';
 import { completionPercent, formatDate } from '../lib/format.js';
 import { isChallengeId } from '../lib/loadState.js';
+import { usesSampleData } from '../lib/user.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
 import NotFound from './NotFound.jsx';
 
@@ -21,6 +23,8 @@ export default function ChallengeDetail() {
 function ChallengeView({ id }) {
   const { user, refresh } = useAuth();
   const { data, error, status, refreshFailed, reload, reloadQuietly } = useApiLoad(`/challenges/${id}`);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [membershipChanges, setMembershipChanges] = useState(0); // counts joins and leaves; the Members tab reloads when it changes
   const [busy, setBusy] = useState(false); // true while a join or leave request runs
   const [actionError, setActionError] = useState(null);
   const [gone, setGone] = useState(null); // the server's message once a join or leave answers 404: the challenge was deleted
@@ -46,6 +50,10 @@ function ChallengeView({ id }) {
 
   const c = override && override.base === data ? override.challenge : data.challenge;
   const percent = completionPercent(c.unlockedCount, c.itemCount);
+  // Group challenges show tabs to the creator and the members; everyone else (a public group's visitors) sees the plain page.
+  const showTabs = c.isGroup && (c.isOwner || c.joined);
+  const tab = showTabs && searchParams.get('tab') === 'members' ? 'members' : 'achievements'; // anything else is Achievements
+  const chooseTab = (next) => setSearchParams(next === 'members' ? { tab: 'members' } : {}, { replace: true });
 
   // Join keeps the page on screen by using the response; leave reloads quietly, so the page does not flash "Loading…".
   async function changeMembership(joining) {
@@ -55,11 +63,13 @@ function ChallengeView({ id }) {
       if (joining) {
         const result = await api(`/challenges/${id}/join`, { method: 'POST' });
         setOverride({ base: data, challenge: result.challenge });
+        setMembershipChanges((n) => n + 1);
       } else {
         await api(`/challenges/${id}/join`, { method: 'DELETE' });
         // A private challenge cannot be opened again by someone who left it, so show that answer (a normal reload) instead of keeping stale data.
         if (!c.isPublic && !c.isOwner) reload();
         else reloadQuietly();
+        setMembershipChanges((n) => n + 1);
       }
     } catch (err) {
       if (err.status === 401) refresh();
@@ -83,6 +93,7 @@ function ChallengeView({ id }) {
             <span className="pill">{c.participantCount} joined</span>
             {c.tags.map((tag) => <span key={tag} className="pill">{tag}</span>)}
             {!c.isPublic && <span className="pill">Private</span>}
+            {c.isGroup && <span className="pill">Group</span>}
           </p>
 
           <div className="button-row">
@@ -98,9 +109,12 @@ function ChallengeView({ id }) {
                 )}
               </>
             ) : (
-              <button type="button" disabled={busy} onClick={() => changeMembership(true)}>
-                {busy ? 'Joining…' : 'Join challenge'}
-              </button>
+              <>
+                <button type="button" disabled={busy} onClick={() => changeMembership(true)}>
+                  {busy ? 'Joining…' : 'Join challenge'}
+                </button>
+                {c.isGroup && <span className="muted">Members can see your name and progress.</span>}
+              </>
             )}
             {actionError && <p className="error" role="alert">{actionError}</p>}
           </div>
@@ -121,16 +135,36 @@ function ChallengeView({ id }) {
         </div>
       </div>
 
-      <p className="muted challenge-note">
-        {user.isDemo
-          ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
-          : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
-      </p>
+      {showTabs && (
+        <div className="challenge-tabs" role="tablist" aria-label="Challenge sections">
+          <button type="button" role="tab" id="tab-achievements" aria-selected={tab === 'achievements'} aria-controls="panel-achievements" onClick={() => chooseTab('achievements')}>
+            Achievements
+          </button>
+          <button type="button" role="tab" id="tab-members" aria-selected={tab === 'members'} aria-controls="panel-members" onClick={() => chooseTab('members')}>
+            Members ({c.participantCount})
+          </button>
+        </div>
+      )}
 
-      <h2 className="section-title">Achievements</h2>
-      <ol className="card-grid">
-        {c.items.map((item, index) => <ChallengeItemRow key={item.achievementId} item={item} position={index + 1} />)}
-      </ol>
+      {/* Only the selected panel is rendered. Without tabs the page is just the achievements panel. */}
+      {tab === 'members' ? (
+        <div role="tabpanel" id="panel-members" aria-labelledby="tab-members">
+          <MembersTab key={membershipChanges} challenge={c} onInviteChanged={reloadQuietly} />
+        </div>
+      ) : (
+        <div role={showTabs ? 'tabpanel' : undefined} id="panel-achievements" aria-labelledby={showTabs ? 'tab-achievements' : undefined}>
+          <p className="muted challenge-note">
+            {usesSampleData(user)
+              ? <>The demo account cannot sync with Steam. Mod achievements unlock through the <Link to="/console">Test console</Link>.</>
+              : 'Progress updates when you sync a game on the Library or game page. Mod achievements unlock when the mod reports them.'}
+          </p>
+
+          <h2 className="section-title">Achievements</h2>
+          <ol className="card-grid">
+            {c.items.map((item, index) => <ChallengeItemRow key={item.achievementId} item={item} position={index + 1} />)}
+          </ol>
+        </div>
+      )}
     </section>
   );
 }

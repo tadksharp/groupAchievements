@@ -7,6 +7,7 @@ import ResetSampleData from '../components/ResetSampleData.jsx';
 import { SORTS, gamesToSync, sortGames } from '../lib/sortGames.js';
 import { DEMO_LIBRARY_MESSAGE } from '../lib/messages.js';
 import useBulkSync, { PRIVATE_ACHIEVEMENTS_MESSAGE } from '../lib/useBulkSync.js';
+import { usesSampleData } from '../lib/user.js';
 
 const PRIVATE_GAMES_MESSAGE =
   'Steam did not share your games list. In Steam, open Edit Profile → Privacy Settings and set Game details to Public, then sync again.';
@@ -115,13 +116,13 @@ export default function Library() {
   // Derived during render, not stored: it always matches the list, filter, and sort.
   const needle = filter.trim().toLowerCase();
   const shown = sortGames(data.games.filter((g) => g.name.toLowerCase().includes(needle)), sort);
-  const firstRun = !user.isDemo && data.librarySyncedAt === null;
+  const firstRun = !usesSampleData(user) && data.librarySyncedAt === null;
 
   return (
     <section>
       <h1 className="page-title">Library</h1>
 
-      {user.isDemo ? (
+      {usesSampleData(user) ? (
         <>
           {data.games.length === 0 && <p className="muted">{DEMO_LIBRARY_MESSAGE}</p>}
           {/* Every sample id changes in a reset, so reload the list instead of patching it. */}
@@ -158,7 +159,7 @@ export default function Library() {
         </div>
       )}
 
-      {!user.isDemo && data.librarySyncedAt !== null && data.games.length === 0 && (
+      {!usesSampleData(user) && data.librarySyncedAt !== null && data.games.length === 0 && (
         // The private-profile hint is already on screen when this page's own sync just reported it, so show it only once.
         <p className="muted">No games found in your Steam library. {libraryMessage?.text === PRIVATE_GAMES_MESSAGE ? '' : PRIVATE_GAMES_MESSAGE}</p>
       )}
@@ -185,7 +186,7 @@ export default function Library() {
               <GameCard
                 key={game.appId}
                 game={game}
-                canSync={!user.isDemo}
+                canSync={!usesSampleData(user)}
                 busy={busy}
                 syncing={gameBusyId === game.appId}
                 error={gameErrors[game.appId]}
