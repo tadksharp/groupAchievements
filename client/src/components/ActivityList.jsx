@@ -8,8 +8,9 @@ export default function ActivityList({ items, showChallenge, emptyText }) {
 
   return (
     <ul className="activity-list">
-      {items.map((a) => (
-        <li key={`${a.userId}-${a.challengeId ?? ''}-${a.achievementName}-${a.unlockedAt}`} className="activity-row">
+      {items.map((a, i) => (
+        // The index at the end keeps two identical-looking rows from sharing a key.
+        <li key={`${a.userId}-${a.challengeId ?? ''}-${a.achievementName}-${a.unlockedAt}-${i}`} className="activity-row">
           {a.avatarUrl
             ? <img className="avatar" src={a.avatarUrl} alt="" />
             : <span className="avatar" aria-hidden="true">{initials(a.displayName)}</span>}

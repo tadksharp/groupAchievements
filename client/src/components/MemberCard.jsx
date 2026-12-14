@@ -1,6 +1,6 @@
 // One member of a group challenge: rank, avatar, name, role pills, their progress and completion date.
 // The creator also gets a Remove button on every other member's card (`canRemove`); it asks for confirmation first.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import ProgressBar from './ProgressBar.jsx';
@@ -13,24 +13,48 @@ export default function MemberCard({ member: m, itemCount, rank, challengeId, ca
   const [error, setError] = useState(null);
   const percent = completionPercent(m.unlockedCount, itemCount);
 
+  // Focus: Confirm remove takes it when it appears (autoFocus); when the Remove button comes back, it gets it back.
+  const removeButton = useRef(null);
+  const returnFocus = useRef(false); // set when Cancel or a failure swaps Confirm remove away, so focus is not lost
+  useEffect(() => {
+    if (!confirming && returnFocus.current) {
+      returnFocus.current = false;
+      removeButton.current?.focus();
+    }
+  }, [confirming]);
+
+  function startRemove() {
+    setError(null);
+    setConfirming(true);
+  }
+  function cancelRemove() {
+    setError(null);
+    returnFocus.current = true;
+    setConfirming(false);
+  }
+
   async function remove() {
     setBusy(true);
     setError(null);
     try {
       await api(`/challenges/${challengeId}/members/${m.userId}`, { method: 'DELETE' });
-      onRemoved(); // the card disappears when the list reloads
+      onRemoved(); // the card disappears when the list reloads; busy stays true until then, so Confirm cannot be pressed twice
     } catch (err) {
       if (err.status === 401) refresh();
       else setError(err.message);
+      returnFocus.current = true;
       setConfirming(false);
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
     <li className="card member-card">
       <div className="member-head">
-        <span className="rank-badge" aria-label={`Rank ${rank}`}>#{rank}</span>
+        <span className="rank-badge">
+          <span aria-hidden="true">#{rank}</span>
+          <span className="visually-hidden">Rank {rank}</span>
+        </span>
         {m.avatarUrl
           ? <img className="avatar" src={m.avatarUrl} alt="" />
           : <span className="avatar" aria-hidden="true">{initials(m.displayName)}</span>}
@@ -45,11 +69,11 @@ export default function MemberCard({ member: m, itemCount, rank, challengeId, ca
         <div className="button-row member-actions">
           {confirming ? (
             <>
-              <button type="button" className="danger compact" disabled={busy} onClick={remove}>{busy ? 'Removing…' : 'Confirm remove'}</button>
-              <button type="button" className="secondary compact" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
+              <button type="button" className="danger compact" autoFocus disabled={busy} onClick={remove}>{busy ? 'Removing…' : 'Confirm remove'}</button>
+              <button type="button" className="secondary compact" disabled={busy} onClick={cancelRemove}>Cancel</button>
             </>
           ) : (
-            <button type="button" className="danger compact" aria-label={`Remove ${m.displayName}`} onClick={() => setConfirming(true)}>Remove</button>
+            <button type="button" ref={removeButton} className="danger compact" aria-label={`Remove ${m.displayName}`} onClick={startRemove}>Remove</button>
           )}
         </div>
       )}

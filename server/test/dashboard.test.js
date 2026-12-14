@@ -74,8 +74,9 @@ test('groups: rank ties share a rank, the leader is the earliest-joined of the t
   const id = await insertChallenge(owner.userId, { name: 'Trio' });
   const [x, y, z] = await makeAchievements(3);
   for (const [i, a] of [x, y, z].entries()) await addItem(id, a, i);
-  await join(id, owner.userId, '2026-01-01T00:00:00Z');
-  await join(id, ann.userId, '2026-01-02T00:00:00Z', '2026-03-01T00:00:00Z');
+  // Ann joins before Owner although she has the higher user id, so a tie-break that fell back to id order would pick Owner and fail.
+  await join(id, ann.userId, '2026-01-01T00:00:00Z', '2026-03-01T00:00:00Z');
+  await join(id, owner.userId, '2026-01-02T00:00:00Z');
   await join(id, bob.userId, '2026-01-03T00:00:00Z');
   await unlock(owner.userId, x, '2026-02-01T00:00:00Z');
   await unlock(owner.userId, y, '2026-02-02T00:00:00Z');
@@ -86,12 +87,12 @@ test('groups: rank ties share a rank, the leader is the earliest-joined of the t
   assert.equal(asOwner.length, 1);
   assert.deepEqual(asOwner[0], {
     id, name: 'Trio', isOwner: true, itemCount: 3, unlockedCount: 2, memberCount: 3,
-    rank: 1, leaderName: 'Owner', leaderUnlockedCount: 2, completedAt: null,
+    rank: 1, leaderName: 'Ann', leaderUnlockedCount: 2, completedAt: null, // tied at 2: Ann joined first
   });
   const asAnn = (await (await getDashboard(ann.cookie)).json()).groups[0];
   assert.equal(asAnn.rank, 1);
   assert.equal(asAnn.isOwner, false);
-  assert.equal(asAnn.leaderName, 'Owner'); // tied at 2: Owner joined first
+  assert.equal(asAnn.leaderName, 'Ann');
   assert.ok(asAnn.completedAt);
   const asBob = (await (await getDashboard(bob.cookie)).json()).groups[0];
   assert.equal(asBob.rank, 3);

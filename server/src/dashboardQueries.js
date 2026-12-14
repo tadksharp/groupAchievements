@@ -1,5 +1,5 @@
 // The four SQL statements behind GET /api/dashboard. Every one takes the viewer's user id as $1,
-// and every one starts from the viewer's own challenge_participants rows, so a challenge the viewer
+// and every one is restricted to the viewer's own challenge_participants rows, so a challenge the viewer
 // has not joined can never show up (public or not).
 
 // The viewer's group challenges (newest joined first, 50 at most) with their standing in each.
@@ -8,13 +8,15 @@ WITH member_progress AS (
   -- one row per (challenge, member) for the viewer's group challenges, with how many of that
   -- challenge's current items the member has unlocked
   SELECT p.challenge_id, p.user_id, p.joined_at, u.display_name,
-         -- correlated subquery: counts only achievements that are items of THIS challenge
+         -- correlated subquery: counts only achievements that are items of THIS challenge.
+         -- An unlock with an unknown time (unlocked_at NULL) still counts; only the activity list leaves those out.
          (SELECT count(*)::int
             FROM challenge_items ci
             JOIN user_achievements ua ON ua.achievement_id = ci.achievement_id AND ua.user_id = p.user_id
            WHERE ci.challenge_id = p.challenge_id) AS unlocked_count
     FROM challenge_participants p
     JOIN users u ON u.id = p.user_id
+   -- this IN (...) only limits the work to the viewer's groups; access is enforced by the me and mine joins below
    WHERE p.challenge_id IN (
            SELECT c2.id
              FROM challenge_participants me2
@@ -29,17 +31,23 @@ SELECT c.id, c.name,
        -- rank: 1 + the members with strictly more unlocked items than the viewer, so ties share a rank
        1 + (SELECT count(*)::int FROM member_progress mp
              WHERE mp.challenge_id = c.id AND mp.unlocked_count > mine.unlocked_count) AS rank,
-       -- the leader: most unlocked items, ties go to whoever joined first (user id keeps it stable)
-       (SELECT mp.display_name FROM member_progress mp WHERE mp.challenge_id = c.id
-         ORDER BY mp.unlocked_count DESC, mp.joined_at ASC, mp.user_id ASC LIMIT 1) AS leader_name,
-       (SELECT mp.unlocked_count FROM member_progress mp WHERE mp.challenge_id = c.id
-         ORDER BY mp.unlocked_count DESC, mp.joined_at ASC, mp.user_id ASC LIMIT 1) AS leader_unlocked_count,
+       leader.display_name AS leader_name,
+       leader.unlocked_count AS leader_unlocked_count,
        me.completed_at
   FROM challenges c
   -- me: the viewer's own participant row (this is what limits the list to the viewer's challenges)
   JOIN challenge_participants me ON me.challenge_id = c.id AND me.user_id = $1
   -- mine: the viewer's row in member_progress, for their unlocked count
   JOIN member_progress mine ON mine.challenge_id = c.id AND mine.user_id = $1
+  -- leader: most unlocked items, ties go to whoever joined first (user id keeps it stable).
+  -- LATERAL = a subquery in FROM that may refer to the row beside it (here the challenge c),
+  -- so one lookup gives both the leader's name and count.
+  LEFT JOIN LATERAL (
+    SELECT mp.display_name, mp.unlocked_count
+      FROM member_progress mp
+     WHERE mp.challenge_id = c.id
+     ORDER BY mp.unlocked_count DESC, mp.joined_at ASC, mp.user_id ASC
+     LIMIT 1) leader ON true
  WHERE c.is_group
  ORDER BY me.joined_at DESC, c.id DESC
  LIMIT 50`;

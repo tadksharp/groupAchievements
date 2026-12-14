@@ -12,7 +12,7 @@ import { useApiLoad } from '../lib/useApiLoad.js';
 function GroupCard({ group: g }) {
   const percent = completionPercent(g.unlockedCount, g.itemCount);
   return (
-    <li className="card">
+    <li className="card home-card">
       <h3 className="challenge-item-name"><Link to={`/challenges/${g.id}?tab=members`}>{g.name}</Link></h3>
       {(g.isOwner || g.completedAt) && (
         <p className="pill-list challenge-item-row">
@@ -93,7 +93,7 @@ export default function Home() {
           <h2 className="section-title">In progress</h2>
           <ul className="card-grid">
             {inProgress.map((c) => (
-              <li key={c.id} className="card">
+              <li key={c.id} className="card home-card">
                 <h3 className="challenge-item-name"><Link to={`/challenges/${c.id}`}>{c.name}</Link></h3>
                 {c.itemCount === 0 ? (
                   <p className="muted">No achievements yet</p>

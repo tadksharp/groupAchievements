@@ -59,6 +59,7 @@ function ChallengeView({ id }) {
   // Left/Right arrows pick the other tab (there are only two) and move focus to it.
   function onTabKeyDown(event) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return; // Alt+Left is the browser's Back; leave shortcuts alone
     event.preventDefault();
     const next = tab === 'members' ? 'achievements' : 'members';
     chooseTab(next);
@@ -180,7 +181,7 @@ function ChallengeView({ id }) {
             onUrl={setInviteUrl}
             onChanged={reloadQuietly}
             reloadSignal={membershipChanges}
-            onGone={reloadQuietly}
+            onGone={reload}
           />
         </div>
       )}

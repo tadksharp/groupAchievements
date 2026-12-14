@@ -14,7 +14,7 @@ export default function Layout() {
   const [signingOut, setSigningOut] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
-  // Steam sends a returning invitee to /library. Once a user is known, a token stored before the
+  // Steam sends a returning invitee to /home. Once a user is known, a token stored before the
   // trip to Steam is taken (which removes it, so this runs at most once per token) and the visitor goes back to the invite.
   useEffect(() => {
     if (!user) return;

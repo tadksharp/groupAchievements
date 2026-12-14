@@ -119,9 +119,9 @@ a.brand:hover { color: var(--text); }
   gap: 10px;
 }
 
-/* With six tabs the three parts need about 1170px, and .container tops out at 1112px of content, so they never fit
-   in one row at any width: brand left and user right on the first row, the tab track alone on the full second row
-   (order puts the tabs after the user area). */
+/* Measured: brand 241px + tabs 573px + account 295px + gaps 32px = 1141px, more than the 1112px of content that
+   .container gives, so the three parts never fit in one row at any width: brand left and user right on the first
+   row, the tab track alone on the full second row (order puts the tabs after the user area). */
 .nav-tabs { order: 1; flex-basis: 100%; }
 
 .avatar {
@@ -436,12 +436,9 @@ textarea { padding: 10px 14px; }
   .card-hero { padding: 24px; }
 }
 
-/* Phones: the tab track takes the full row and has softer corners, so wrapped tabs look deliberate. */
+/* Phones: softer corners on the tab track, so tabs that wrap onto two lines look deliberate. */
 @media (max-width: 700px) {
-  .nav-tabs {
-    flex: 1 1 100%;
-    border-radius: 20px;
-  }
+  .nav-tabs { border-radius: 20px; }
 }
 
 /* ---- Landing page ---- */
@@ -971,7 +968,6 @@ img.avatar { object-fit: cover; }
 .member-actions { margin-top: 12px; }
 .members-note { margin: 12px 0 0; }
 .member-card .error { margin: 8px 0 0; }
-.members-section-title { margin-top: 24px; }
 
 /* ---- Invite page and landing sample players ---- */
 .invite-card { max-width: 520px; }
@@ -995,8 +991,9 @@ img.avatar { object-fit: cover; }
 /* ---- Home page and activity list ---- */
 .home-stats { margin-top: 14px; }
 
-/* Group cards: the bar sits under the "x of y unlocked" line, the standing under the bar. */
-.card-grid .card > .progress { margin-top: 8px; }
+/* Home's group and in-progress cards: the bar sits under the "x of y unlocked" line, the standing under the bar.
+   Scoped to .home-card so the Library and Browse cards keep their own spacing. */
+.home-card > .progress { margin-top: 8px; }
 .group-standing { margin: 12px 0 0; font-weight: 700; }
 
 .activity-list {
