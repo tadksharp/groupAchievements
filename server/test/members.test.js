@@ -157,3 +157,95 @@ test('signed out is 401 and a bad id is 400', async () => {
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).error, 'Invalid challenge id');
 });
+
+// ---- DELETE /api/challenges/:id/members/:userId (the creator removes a member) ----
+const removeMember = (id, userId, cookie) =>
+  fetch(`${server.url}/api/challenges/${id}/members/${userId}`, { method: 'DELETE', headers: cookie ? { cookie } : {} });
+const memberRows = (id) =>
+  pool.query('SELECT user_id FROM challenge_participants WHERE challenge_id = $1', [id]).then((r) => r.rows.map((x) => x.user_id));
+
+test('the creator removes a member: ok, and the row is gone', async () => {
+  const { owner, a, b } = await setup();
+  const id = await insertChallenge(owner.userId);
+  await join(id, owner.userId, '2026-01-01T00:00:00Z');
+  await join(id, a.userId, '2026-01-02T00:00:00Z');
+  await join(id, b.userId, '2026-01-03T00:00:00Z');
+  const res = await removeMember(id, a.userId, owner.cookie);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.deepEqual((await memberRows(id)).sort(), [owner.userId, b.userId].sort());
+});
+
+test('removing someone who is not a member is still ok', async () => {
+  const { owner, stranger } = await setup();
+  const id = await insertChallenge(owner.userId);
+  const res = await removeMember(id, stranger.userId, owner.cookie);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+});
+
+test('the creator cannot remove themselves', async () => {
+  const { owner } = await setup();
+  const id = await insertChallenge(owner.userId);
+  await join(id, owner.userId, '2026-01-01T00:00:00Z');
+  const res = await removeMember(id, owner.userId, owner.cookie);
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'Use Leave challenge to remove yourself');
+  assert.deepEqual(await memberRows(id), [owner.userId]);
+});
+
+test('a member who is not the creator gets 403 and nothing is removed', async () => {
+  const { owner, a, b } = await setup();
+  const id = await insertChallenge(owner.userId, { isPublic: true });
+  await join(id, a.userId, '2026-01-02T00:00:00Z');
+  await join(id, b.userId, '2026-01-03T00:00:00Z');
+  const res = await removeMember(id, b.userId, a.cookie);
+  assert.equal(res.status, 403);
+  assert.equal((await res.json()).error, 'You can only change your own challenges');
+  assert.equal((await memberRows(id)).length, 2);
+});
+
+test('removal: stranger on a private group 404, non-group 404, bad ids 400, signed out 401', async () => {
+  const { owner, a, stranger } = await setup();
+  const priv = await insertChallenge(owner.userId, { isPublic: false });
+  await join(priv, a.userId, '2026-01-02T00:00:00Z');
+  assert.equal((await removeMember(priv, a.userId, stranger.cookie)).status, 404);
+
+  const plain = await insertChallenge(owner.userId, { isPublic: true, isGroup: false });
+  const notGroup = await removeMember(plain, a.userId, owner.cookie);
+  assert.equal(notGroup.status, 404);
+  assert.equal((await notGroup.json()).error, 'Challenge not found');
+
+  const badUser = await removeMember(priv, 'abc', owner.cookie);
+  assert.equal(badUser.status, 400);
+  assert.equal((await badUser.json()).error, 'Invalid user id');
+  const badChallenge = await removeMember('abc', a.userId, owner.cookie);
+  assert.equal(badChallenge.status, 400);
+  assert.equal((await badChallenge.json()).error, 'Invalid challenge id');
+  assert.equal((await removeMember(priv, a.userId)).status, 401);
+});
+
+test('a removed member of a private group can no longer open the challenge', async () => {
+  const { owner, a } = await setup();
+  const id = await insertChallenge(owner.userId, { isPublic: false });
+  await join(id, a.userId, '2026-01-02T00:00:00Z');
+  assert.equal((await fetch(`${server.url}/api/challenges/${id}`, { headers: { cookie: a.cookie } })).status, 200);
+  await removeMember(id, a.userId, owner.cookie);
+  assert.equal((await fetch(`${server.url}/api/challenges/${id}`, { headers: { cookie: a.cookie } })).status, 404);
+});
+
+test('a removed member who rejoins and owns every item is completed again', async () => {
+  const { owner, a } = await setup();
+  const id = await insertChallenge(owner.userId, { isPublic: true });
+  const [x] = await makeAchievements(1);
+  await addItem(id, x, 0);
+  await join(id, a.userId, '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z');
+  await unlock(a.userId, x);
+  await removeMember(id, a.userId, owner.cookie);
+  assert.deepEqual(await memberRows(id), []);
+
+  const res = await fetch(`${server.url}/api/challenges/${id}/join`, { method: 'POST', headers: { cookie: a.cookie } });
+  assert.equal(res.status, 200);
+  const { rows } = await pool.query('SELECT completed_at FROM challenge_participants WHERE challenge_id = $1 AND user_id = $2', [id, a.userId]);
+  assert.ok(rows[0].completed_at);
+});

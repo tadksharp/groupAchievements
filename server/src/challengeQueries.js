@@ -218,3 +218,19 @@ SELECT u.id AS user_id, u.display_name, u.avatar_url, p.joined_at, p.completed_a
  WHERE p.challenge_id = $1
  ORDER BY unlocked_count DESC, p.joined_at ASC, u.id ASC
  LIMIT 100`;
+
+// The 20 newest unlocks inside group challenge $1: by a current member, of an achievement that is an item of it.
+export const ACTIVITY_SQL = `
+SELECT u.id AS user_id, u.display_name, u.avatar_url, a.name AS achievement_name, g.name AS game_name, ua.unlocked_at
+  FROM challenge_items ci
+  -- the JOIN to challenge_participants keeps only current members (someone who left or was removed drops out)
+  JOIN challenge_participants p ON p.challenge_id = ci.challenge_id
+  JOIN user_achievements ua ON ua.achievement_id = ci.achievement_id AND ua.user_id = p.user_id
+  JOIN users u ON u.id = p.user_id
+  JOIN achievements a ON a.id = ci.achievement_id
+  JOIN games g ON g.id = a.game_id
+ WHERE ci.challenge_id = $1
+   -- unlocked_at may be NULL (time unknown); those cannot be placed in a "newest first" list
+   AND ua.unlocked_at IS NOT NULL
+ ORDER BY ua.unlocked_at DESC, u.id ASC, a.id ASC
+ LIMIT 20`;
