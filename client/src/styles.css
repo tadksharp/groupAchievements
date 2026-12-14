@@ -956,6 +956,22 @@ img.avatar { object-fit: cover; }
 
 .member-card .progress { margin-top: 8px; }
 
+/* The position number before the name: a small pill that stays on one line. */
+.rank-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.member-actions { margin-top: 12px; }
+.members-note { margin: 12px 0 0; }
+.member-card .error { margin: 8px 0 0; }
+.members-section-title { margin-top: 24px; }
+
 /* ---- Invite page and landing sample players ---- */
 .invite-card { max-width: 520px; }
 
