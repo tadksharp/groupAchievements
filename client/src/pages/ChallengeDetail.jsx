@@ -56,6 +56,14 @@ function ChallengeView({ id }) {
   const showTabs = c.isGroup && (c.isOwner || c.joined);
   const tab = showTabs && searchParams.get('tab') === 'members' ? 'members' : 'achievements'; // anything else is Achievements
   const chooseTab = (next) => setSearchParams(next === 'members' ? { tab: 'members' } : {}, { replace: true });
+  // Left/Right arrows pick the other tab (there are only two) and move focus to it.
+  function onTabKeyDown(event) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const next = tab === 'members' ? 'achievements' : 'members';
+    chooseTab(next);
+    document.getElementById(`tab-${next}`).focus();
+  }
 
   // Join keeps the page on screen by using the response; leave reloads quietly, so the page does not flash "Loading…".
   async function changeMembership(joining) {
@@ -139,11 +147,11 @@ function ChallengeView({ id }) {
       </div>
 
       {showTabs && (
-        <div className="challenge-tabs" role="tablist" aria-label="Challenge sections">
-          <button type="button" role="tab" id="tab-achievements" aria-selected={tab === 'achievements'} aria-controls="panel-achievements" onClick={() => chooseTab('achievements')}>
+        <div className="challenge-tabs" role="tablist" aria-label="Challenge sections" onKeyDown={onTabKeyDown}>
+          <button type="button" role="tab" id="tab-achievements" aria-selected={tab === 'achievements'} tabIndex={tab === 'achievements' ? 0 : -1} aria-controls="panel-achievements" onClick={() => chooseTab('achievements')}>
             Achievements
           </button>
-          <button type="button" role="tab" id="tab-members" aria-selected={tab === 'members'} aria-controls="panel-members" onClick={() => chooseTab('members')}>
+          <button type="button" role="tab" id="tab-members" aria-selected={tab === 'members'} tabIndex={tab === 'members' ? 0 : -1} aria-controls="panel-members" onClick={() => chooseTab('members')}>
             Members ({c.participantCount})
           </button>
         </div>

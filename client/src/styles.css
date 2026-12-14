@@ -7,7 +7,8 @@
   --surface-2: #1e2a36;       /* panels nested inside a card */
   --raised: #22303d;          /* neutral pills, secondary buttons */
   --raised-2: #2a3a49;        /* active nav tab, hover on raised */
-  --track: #2f4050;           /* progress bar track, input borders */
+  --track: #2f4050;           /* progress bar track, dividers */
+  --field-border: #647d93;    /* input borders; contrast 3.84:1 on --surface, 3.14:1 on --raised (WCAG, both >= 3:1) */
   --text: #e9eef3;            /* primary text */
   --text-2: #b4c2cf;          /* body copy on surfaces */
   --muted: #9fb0c0;           /* meta text */
@@ -327,7 +328,7 @@ textarea {
   padding: 0 14px;
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--track);
+  border: 1px solid var(--field-border);
   border-radius: 12px;
   font-family: inherit;
   font-size: 15px;

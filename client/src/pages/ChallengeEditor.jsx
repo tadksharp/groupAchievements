@@ -7,7 +7,8 @@ import AchievementPicker from '../components/AchievementPicker.jsx';
 import ChallengeDetailsForm from '../components/ChallengeDetailsForm.jsx';
 import ChallengeItemList from '../components/ChallengeItemList.jsx';
 import { isChallengeId } from '../lib/loadState.js';
-import useChallengeEditor, { EMPTY_DETAILS, detailsToBody } from '../lib/useChallengeEditor.js';
+import { detailsToBody } from '../lib/challengeBody.js';
+import useChallengeEditor, { EMPTY_DETAILS } from '../lib/useChallengeEditor.js';
 import NotFound from './NotFound.jsx';
 
 // One route component for both modes: no id in the URL means "new".
