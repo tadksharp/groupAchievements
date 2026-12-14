@@ -17,7 +17,7 @@ export default function Landing() {
   // Wait for /api/me first, so a signed-in visitor never sees this page flash before being sent on.
   if (loading) return <p role="status">Loading…</p>;
   // Already signed in: skip the landing page.
-  if (user) return <Navigate to="/library" replace />;
+  if (user) return <Navigate to="/home" replace />;
 
   // persona is undefined for Demo Player, or 'author' | 'player' | 'rival' for a sample player.
   async function handleDemo(persona) {
@@ -25,7 +25,7 @@ export default function Landing() {
     setError(null);
     try {
       await loginDemo(persona);
-      navigate('/library');
+      navigate('/home');
     } catch (err) {
       setError(err.message);
       setBusy(false);

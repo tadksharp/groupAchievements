@@ -7,6 +7,7 @@ import ChallengeBrowse from './pages/ChallengeBrowse.jsx';
 import ChallengeDetail from './pages/ChallengeDetail.jsx';
 import ChallengeEditor from './pages/ChallengeEditor.jsx';
 import GameDetail from './pages/GameDetail.jsx';
+import Home from './pages/Home.jsx';
 import Invite from './pages/Invite.jsx';
 import Library from './pages/Library.jsx';
 import ModDetail from './pages/ModDetail.jsx';
@@ -24,6 +25,7 @@ export default function App() {
         {/* Outside RequireAuth: a signed-out visitor sees the sign-in options for the invite. */}
         <Route path="/invite" element={<Invite />} />
         <Route element={<RequireAuth />}>
+          <Route path="/home" element={<Home />} />
           <Route path="/library" element={<Library />} />
           <Route path="/games/:appId" element={<GameDetail />} />
           <Route path="/challenges" element={<ChallengeBrowse />} />

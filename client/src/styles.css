@@ -118,11 +118,10 @@ a.brand:hover { color: var(--text); }
   gap: 10px;
 }
 
-/* Below about 1100px the three parts no longer fit in one row: brand left and user right on the first row,
-   the tab track alone on the full second row (order puts the tabs after the user area). */
-@media (max-width: 1100px) {
-  .nav-tabs { order: 1; flex-basis: 100%; }
-}
+/* With six tabs the three parts need about 1170px, and .container tops out at 1112px of content, so they never fit
+   in one row at any width: brand left and user right on the first row, the tab track alone on the full second row
+   (order puts the tabs after the user area). */
+.nav-tabs { order: 1; flex-basis: 100%; }
 
 .avatar {
   display: inline-flex;
@@ -975,3 +974,31 @@ img.avatar { object-fit: cover; }
 
 .landing-sample-label { margin: 16px 0 0; }
 .landing-sample-row { margin-top: 8px; }
+
+/* ---- Home page and activity list ---- */
+.home-stats { margin-top: 14px; }
+
+/* Group cards: the bar sits under the "x of y unlocked" line, the standing under the bar. */
+.card-grid .card > .progress { margin-top: 8px; }
+.group-standing { margin: 12px 0 0; font-weight: 700; }
+
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Avatar, text (takes the spare width), challenge link, date. Wraps on a phone. */
+.activity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+}
+
+.activity-row + .activity-row { border-top: 1px solid var(--track); }
+
+.activity-text { flex: 1 1 200px; overflow-wrap: anywhere; }
+.activity-challenge { overflow-wrap: anywhere; }
+.activity-date { margin: 0; white-space: nowrap; }

@@ -44,7 +44,7 @@ export default function Layout() {
     <>
       <header className="site-header">
         <div className="container header-inner">
-          <Link to="/" className="brand">
+          <Link to={user ? '/home' : '/'} className="brand">
             <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="11" fill="var(--accent)" />
               <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="var(--bg)" strokeWidth="2.6" />
@@ -54,6 +54,7 @@ export default function Layout() {
           {user && (
             <>
               <nav className="nav-tabs">
+                <NavLink to="/home">Home</NavLink>
                 <NavLink to="/library">Library</NavLink>
                 <NavLink to="/challenges" end>Challenges</NavLink>
                 <NavLink to="/challenges/mine">My challenges</NavLink>
