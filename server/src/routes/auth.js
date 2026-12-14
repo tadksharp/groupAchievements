@@ -73,7 +73,7 @@ router.get('/auth/steam/return', async (req, res) => {
     [steamId, `Steam user ${steamId.slice(-4)}`],
   );
   await startSession(req, res, rows[0].id);
-  res.redirect(`${config.appUrl}/library`);
+  res.redirect(`${config.appUrl}/home`);
 });
 
 // Never 401: the SPA calls this on every load to find out whether anyone is signed in.

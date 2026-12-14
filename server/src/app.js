@@ -11,6 +11,7 @@ import membersRouter from './routes/members.js';
 import modsRouter from './routes/mods.js';
 import modKeysRouter from './routes/modKeys.js';
 import linkTokensRouter from './routes/linkTokens.js';
+import dashboardRouter from './routes/dashboard.js';
 import demoRouter from './routes/demo.js';
 import v1Router from './routes/v1.js';
 
@@ -35,6 +36,7 @@ app.use('/api', browseRouter); // before challengesRouter: /challenges/filters m
 app.use('/api', challengesRouter);
 app.use('/api', invitesRouter); // /invites/* and /challenges/:id/invite: no existing route matches either
 app.use('/api', membersRouter); // /challenges/:id/members: no existing route matches it
+app.use('/api', dashboardRouter); // /dashboard: no existing route matches it
 app.use('/api', demoRouter);
 app.use('/api', modsRouter);
 app.use('/api', modKeysRouter);

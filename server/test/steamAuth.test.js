@@ -54,11 +54,11 @@ test('GET /api/auth/steam redirects to steamcommunity.com', async () => {
   assert.ok(res.headers.get('location').startsWith(STEAM_OPENID_URL));
 });
 
-test('a verified return creates the user, sets the cookie, redirects to /library', async () => {
+test('a verified return creates the user, sets the cookie, redirects to /home', async () => {
   steamSays('is_valid:true\n');
   const res = await get(returnPath(), { cookie: stateCookie });
   assert.equal(res.status, 302);
-  assert.equal(res.headers.get('location'), `${appUrl}/library`);
+  assert.equal(res.headers.get('location'), `${appUrl}/home`);
   const setCookies = res.headers.getSetCookie();
   assert.ok(setCookies.some((c) => /^steam_state=;.*Max-Age=0/.test(c)));
   const sid = setCookies.find((c) => c.startsWith('sid='));
@@ -76,7 +76,7 @@ test('a second login for the same SteamID reuses the user row', async () => {
   for (let i = 0; i < 2; i++) {
     const res = await get(returnPath(), { cookie: stateCookie });
     assert.equal(res.status, 302);
-    assert.equal(res.headers.get('location'), `${appUrl}/library`);
+    assert.equal(res.headers.get('location'), `${appUrl}/home`);
     const sid = res.headers.getSetCookie().find((c) => c.startsWith('sid=')).split(';')[0];
     const { user } = await (await get('/api/me', { cookie: sid })).json();
     ids.push(user.id);
