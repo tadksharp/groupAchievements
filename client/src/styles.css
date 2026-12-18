@@ -1025,6 +1025,8 @@ img.avatar { object-fit: cover; }
 
 /* A star is a small square-ish button; the ones up to the viewer's rating use the accent colours. */
 button.rating-star { padding: 0 12px; font-size: 18px; }
+/* aria-disabled buttons (busy) look like :disabled ones but keep keyboard focus. */
+.rating-control button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 button.rating-star-on,
 button.rating-star-on:hover:not(:disabled) {
   background: var(--accent-surface);
@@ -1053,6 +1055,10 @@ button.rating-star-on:hover:not(:disabled) {
 .comment-row .error { margin: 8px 0 0; }
 
 /* ---- Leaderboards ---- */
+/* Inside a card the heading starts at the top (the global 36px top margin would leave an empty band). */
+.board-card > .section-title { margin-top: 0; }
+/* Same gap under the page title that .page-title + .card gives Home and Browse. */
+.page-title + .stack-list { margin-top: 20px; }
 /* The two boards scroll sideways inside their card at narrow widths (.table-scroll), so the page never overflows. */
 .board-table { width: 100%; min-width: 520px; border-collapse: collapse; }
 

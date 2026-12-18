@@ -38,6 +38,7 @@ export default function CommentRow({ comment: c, challengeId, onDeleted }) {
       await api(`/challenges/${challengeId}/comments/${c.id}`, { method: 'DELETE' });
       onDeleted(); // the row disappears when the list reloads; busy stays true until then, so Confirm cannot be pressed twice
     } catch (err) {
+      if (err.status === 404) { onDeleted(); return; } // 'Comment not found': it is already gone, so just drop the row
       if (err.status === 401) refresh();
       else setError(err.message);
       returnFocus.current = true;

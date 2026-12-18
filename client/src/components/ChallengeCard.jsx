@@ -10,7 +10,8 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
   const facts = [`Difficulty ${c.difficulty} / 5`];
   if (c.itemCount !== undefined) facts.push(`${c.itemCount} ${c.itemCount === 1 ? 'achievement' : 'achievements'}`);
   if (c.participantCount !== undefined) facts.push(`${c.participantCount} joined`);
-  // Browse rows carry ratingAverage / ratingCount; "Challenges I joined" rows do not, and an unrated challenge shows nothing.
+  // Browse rows and "Challenges I joined" rows (/challenges?joined=1) carry ratingAverage / ratingCount; "Challenges I made" rows
+  // (/challenges/mine) do not. An unrated challenge (ratingCount 0 or missing) shows nothing.
   if (c.ratingCount > 0) facts.push(formatRatingShort(c.ratingAverage, c.ratingCount));
   if (c.isPublic !== undefined) facts.push(c.isPublic ? 'Public' : 'Private');
   if (c.isGroup) facts.push('Group');

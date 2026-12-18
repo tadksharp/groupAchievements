@@ -26,11 +26,14 @@ function RankBadge({ rank }) {
   );
 }
 
+// "1 achievement" but "2 achievements".
+const countLabel = (n) => `${n} ${n === 1 ? 'achievement' : 'achievements'}`;
+
 function RarityBoard({ rarity }) {
   const { top, you } = rarity;
   const youOutsideTop = you && !top.some((r) => r.isYou);
   return (
-    <div className="card">
+    <div className="card board-card">
       <h2 className="section-title" id="rarity-heading">Rarest collections</h2>
       <p className="muted">Each unlocked achievement is worth 100 minus the percent of players who have it, so rare ones count most.</p>
       {top.length === 0 ? (
@@ -52,14 +55,14 @@ function RarityBoard({ rarity }) {
                   <td><RankBadge rank={r.rank} /></td>
                   <td><Person row={r} /></td>
                   <td>{r.score} points</td>
-                  <td>{r.unlockedCount} achievements</td>
+                  <td>{countLabel(r.unlockedCount)}</td>
                 </tr>
               ))}
               {youOutsideTop && (
                 <tr className="board-you-row">
                   <td colSpan={2}>Your rank: #{you.rank}</td>
                   <td>{you.score} points</td>
-                  <td>{you.unlockedCount} achievements</td>
+                  <td>{countLabel(you.unlockedCount)}</td>
                 </tr>
               )}
             </tbody>
@@ -73,7 +76,7 @@ function RarityBoard({ rarity }) {
 
 function FastestBoard({ fastest }) {
   return (
-    <div className="card">
+    <div className="card board-card">
       <h2 className="section-title" id="fastest-heading">Fastest completions</h2>
       <p className="muted">Time from joining a public challenge to finishing it. Challenges that were already finished when joined are left out.</p>
       {fastest.length === 0 ? (

@@ -84,6 +84,15 @@ test('rarity score: sum of 100 - pct, rounded once at the end; unknown rarity ad
   assert.equal(typeof body.rarity.top[0].rank, 'number');
 });
 
+test('rarity score rounds the sum, not each term', async () => {
+  const me = await makeUser('Me');
+  const [a, b] = await makeAchievements([12.6, 12.6]);
+  await unlock(me.userId, a); // 87.4
+  await unlock(me.userId, b); // 87.4; the sum is 174.8, so 175 (rounding each term first would give 87 + 87 = 174)
+  const body = await boards(me.cookie);
+  assert.equal(body.rarity.top[0].score, 175);
+});
+
 test('ties share a rank and the next rank is skipped; a tie is ordered by name then user id', async () => {
   const viewer = await makeUser('Viewer');
   const zed = await makeUser('Zed');
