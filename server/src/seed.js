@@ -3,7 +3,7 @@
 import { clearStaleCompletions, stampCompletions } from './completions.js';
 import { newSecret } from './secrets.js';
 import {
-  SAMPLE_APP_ID_MIN, SAMPLE_STEAM_IDS, users, games, mods, achievements, unlocks, challenges,
+  SAMPLE_APP_ID_MIN, SAMPLE_STEAM_IDS, users, games, mods, achievements, unlocks, challenges, ratings, comments,
 } from './seedData.js';
 
 // Any number works; it only has to be the same in every seed run. Two seeds take turns on this lock.
@@ -56,6 +56,10 @@ async function reset(client) {
   await client.query('DELETE FROM user_achievements WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
   await client.query('DELETE FROM challenge_participants WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
   await client.query('DELETE FROM link_tokens WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
+  // The demo user is kept, so their ratings and comments stay behind unless removed here (including ones on real
+  // users' challenges). The sample users' and sample challenges' rows were already removed by the cascades above.
+  await client.query('DELETE FROM challenge_ratings WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
+  await client.query('DELETE FROM challenge_comments WHERE user_id IN (SELECT id FROM users WHERE is_demo)');
 }
 
 // Dates below are `now() - make_interval(days => $n::int)`: computed in SQL so the data always looks recent,
@@ -158,6 +162,17 @@ export async function seedWorld(client) {
         `INSERT INTO challenge_participants (challenge_id, user_id, joined_at) VALUES ($1, $2, now() - make_interval(days => $3::int))`,
         [id, ids.users.get(j.user), j.daysAgo]);
     }
+  }
+
+  for (const r of ratings) {
+    await client.query(
+      'INSERT INTO challenge_ratings (challenge_id, user_id, rating) VALUES ($1, $2, $3)',
+      [ids.challenges.get(r.challenge), ids.users.get(r.user), r.stars]);
+  }
+  for (const c of comments) {
+    await client.query(
+      `INSERT INTO challenge_comments (challenge_id, user_id, body, created_at) VALUES ($1, $2, $3, now() - make_interval(days => $4::int))`,
+      [ids.challenges.get(c.challenge), ids.users.get(c.user), c.body, c.daysAgo]);
   }
 
   // completed_at is never written by hand: the same statement the app uses decides who has finished what.

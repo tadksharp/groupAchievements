@@ -199,3 +199,26 @@ export const challenges = [
     joins: [],
   },
 ];
+
+// Ratings (1-5): who rated which challenge. Nobody rates their own, so the creator's key never appears with their challenge.
+// Challenge C has three different values (5, 4, 3), so its average is not a round number.
+const rating = (challenge, user, stars) => ({ challenge, user, stars });
+export const ratings = [
+  rating('A', 'player', 5), rating('A', 'rival', 4), rating('A', 'demo', 4),
+  rating('B', 'player', 4), rating('B', 'rival', 5), rating('B', 'demo', 3),
+  rating('C', 'demo', 5), rating('C', 'rival', 4), rating('C', 'player', 3),
+  rating('D', 'rival', 4), rating('D', 'demo', 2),
+  rating('E', 'demo', 5),
+  rating('F', 'author', 5), rating('F', 'player', 4),
+];
+
+// Comments: made-up and friendly. Each has its own daysAgo, so the order newest-first is always the same.
+const comment = (challenge, user, daysAgo, body) => ({ challenge, user, daysAgo, body });
+export const comments = [
+  comment('A', 'player', 12, 'Nice mix of two games. Deep Scan took me a while!'),
+  comment('A', 'rival', 15, 'Good first challenge to try with a friend.'),
+  comment('C', 'demo', 18, 'Finished this one in a weekend. The forge was my favourite part.'),
+  comment('C', 'author', 8, 'Thanks for trying it, Demo Player!'),
+  comment('B', 'player', 6, 'Four of five so far. That last leak-free day is brutal.'),
+  comment('F', 'author', 3, 'Cosy little list, I will walk it tonight.'),
+];

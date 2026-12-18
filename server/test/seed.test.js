@@ -238,3 +238,61 @@ test('Tide Tamer members have unlocked 4, 2, 1 and 0 of its five achievements', 
       GROUP BY p.user_id ORDER BY unlocked DESC`);
   assert.deepEqual(rows.map((r) => r.unlocked), [4, 2, 1, 0]);
 });
+
+test('the seed adds ratings (never on one own challenge) and comments, and a second seed keeps the same counts', async () => {
+  const feedbackCounts = async () => (await pool.query(
+    `SELECT (SELECT count(*) FROM challenge_ratings)::int AS ratings, (SELECT count(*) FROM challenge_comments)::int AS comments`)).rows[0];
+  await runSeed(pool);
+  const first = await feedbackCounts();
+  assert.ok(first.ratings > 0 && first.comments >= 5 && first.comments <= 6);
+  assert.equal((await pool.query(
+    `SELECT count(*)::int AS n FROM challenge_ratings r JOIN challenges c ON c.id = r.challenge_id WHERE c.creator_id = r.user_id`)).rows[0].n, 0);
+  // at least three challenges have an average, and one has three different values from three users
+  const stats = (await pool.query(
+    `SELECT count(*)::int AS n, count(DISTINCT rating)::int AS distinct_values FROM challenge_ratings GROUP BY challenge_id`)).rows;
+  assert.ok(stats.length >= 3);
+  assert.ok(stats.some((s) => s.n >= 3 && s.distinct_values === 3));
+  // comments on at least two challenges, at least one by Demo Player, each with its own time
+  const spread = (await pool.query(
+    `SELECT count(DISTINCT challenge_id)::int AS challenges, count(DISTINCT created_at)::int AS times,
+            count(*) FILTER (WHERE user_id IN (SELECT id FROM users WHERE is_demo))::int AS by_demo
+       FROM challenge_comments`)).rows[0];
+  assert.ok(spread.challenges >= 2 && spread.by_demo >= 1);
+  assert.equal(spread.times, first.comments);
+  await runSeed(pool);
+  assert.deepEqual(await feedbackCounts(), first);
+});
+
+test('a re-seed removes Demo Player ratings and comments on a real user challenge but keeps the real users own', async () => {
+  await runSeed(pool);
+  const real = await createSteamUserSession('76561198000000001', 'Real Player');
+  const other = await createSteamUserSession('76561198000000002', 'Other Real');
+  const demo = await demoSession();
+  const makeChallenge = async (userId, name) => (await pool.query(
+    `INSERT INTO challenges (creator_id, name, is_public) VALUES ($1, $2, true) RETURNING id`, [userId, name])).rows[0].id;
+  const realChallenge = await makeChallenge(real.userId, 'Real one');
+  const otherChallenge = await makeChallenge(other.userId, 'Other one');
+  const rate = (c, u) => pool.query('INSERT INTO challenge_ratings (challenge_id, user_id, rating) VALUES ($1, $2, 4)', [c, u]);
+  const say = (c, u) => pool.query(`INSERT INTO challenge_comments (challenge_id, user_id, body) VALUES ($1, $2, 'hi')`, [c, u]);
+  await rate(realChallenge, demo.userId); await say(realChallenge, demo.userId); // Demo Player's: must go
+  await rate(otherChallenge, real.userId); await say(otherChallenge, real.userId); // real user on another real user's challenge: stays
+  await say(realChallenge, real.userId); // real user on their own challenge: stays
+
+  await runSeed(pool);
+
+  const left = async (table) => (await pool.query(
+    `SELECT challenge_id, user_id FROM ${table} WHERE challenge_id = ANY($1) ORDER BY challenge_id, user_id`, [[realChallenge, otherChallenge]])).rows;
+  assert.deepEqual(await left('challenge_ratings'), [{ challenge_id: otherChallenge, user_id: real.userId }]);
+  assert.deepEqual(await left('challenge_comments'), [
+    { challenge_id: realChallenge, user_id: real.userId }, { challenge_id: otherChallenge, user_id: real.userId },
+  ]);
+});
+
+test('after a seed the leaderboards show at least three ranked users and two fastest runs for Demo Player', async () => {
+  await runSeed(pool);
+  const { get } = await demoSession();
+  const { rarity, fastest } = await get('/leaderboards');
+  assert.ok(rarity.top.length >= 3);
+  assert.ok(rarity.you && rarity.top.some((r) => r.isYou));
+  assert.ok(fastest.length >= 2);
+});
