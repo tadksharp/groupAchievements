@@ -14,21 +14,22 @@ The stack is a React single-page app (`client/`, Vite and React Router), an Expr
 4. [Environment variables](#environment-variables)
 5. [Try it in five minutes](#try-it-in-five-minutes)
 6. [Group challenges](#group-challenges)
-7. [Database schema](#database-schema)
-8. [Sessions and Steam sign-in](#sessions-and-steam-sign-in)
-9. [Steam sync](#steam-sync)
-10. [JSON API reference](#json-api-reference)
-11. [Mod Achievement API (for mod authors)](#mod-achievement-api-for-mod-authors)
-12. [Sample data and the seed](#sample-data-and-the-seed)
-13. [Testing](#testing)
-14. [Deployment](#deployment)
-15. [Design decisions and known limitations](#design-decisions-and-known-limitations)
+7. [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards)
+8. [Database schema](#database-schema)
+9. [Sessions and Steam sign-in](#sessions-and-steam-sign-in)
+10. [Steam sync](#steam-sync)
+11. [JSON API reference](#json-api-reference)
+12. [Mod Achievement API (for mod authors)](#mod-achievement-api-for-mod-authors)
+13. [Sample data and the seed](#sample-data-and-the-seed)
+14. [Testing](#testing)
+15. [Deployment](#deployment)
+16. [Design decisions and known limitations](#design-decisions-and-known-limitations)
 
 ## Feature tour
 
 The pages, in the order you would click through them. Every page except the landing page needs a signed-in user; everything runs inside one React app with client-side routing (no full-page reloads, except the round trip to Steam when signing in).
 
-**Landing and sign-in** (`/`). The page has a hero with a headline, the two sign-in buttons "Sign in with Steam" and "Try the demo account", and an example challenge card (made-up content, described as one image to screen readers). Below it come three feature cards, a "How it works" list of three steps, a section for mod authors with a sample `curl` call to the unlock endpoint, and a footer. The demo account is a shared, pre-filled user that needs no Steam account. A small row under it, "Or sign in as a sample player", signs in as Sample Author, Sample Player or Sample Rival instead, so one person can test with several accounts (see [Group challenges](#group-challenges)). A failed Steam login returns here with an error message. If the server cannot be reached the page says so and offers "Try again". A signed-out visitor sees a "Sign in with Steam" link in the header too. After sign-in (Steam, demo or sample player) you land on Home. The header shows the brand and, on the right, a round avatar with the user's initials, the display name, a "Demo" pill for the demo account and the sample players, and **Sign out**; the tabs Home, Library, Challenges, My challenges, Mods and Test console sit in their own row below them at every width. The brand name links to Home when you are signed in and to the landing page when you are not.
+**Landing and sign-in** (`/`). The page has a hero with a headline, the two sign-in buttons "Sign in with Steam" and "Try the demo account", and an example challenge card (made-up content, described as one image to screen readers). Below it come three feature cards, a "How it works" list of three steps, a section for mod authors with a sample `curl` call to the unlock endpoint, and a footer. The demo account is a shared, pre-filled user that needs no Steam account. A small row under it, "Or sign in as a sample player", signs in as Sample Author, Sample Player or Sample Rival instead, so one person can test with several accounts (see [Group challenges](#group-challenges)). A failed Steam login returns here with an error message. If the server cannot be reached the page says so and offers "Try again". A signed-out visitor sees a "Sign in with Steam" link in the header too. After sign-in (Steam, demo or sample player) you land on Home. The header shows the brand and, on the right, a round avatar with the user's initials, the display name, a "Demo" pill for the demo account and the sample players, and **Sign out**; the tabs Home, Library, Challenges, My challenges, Leaderboards, Mods and Test console sit in their own row below them at every width. The brand name links to Home when you are signed in and to the landing page when you are not.
 
 **Home** (`/home`). The page you land on after signing in: "Welcome back, <name>" and three pills (`N groups`, which reads `1 group` when there is one, then `N joined` and `N completed`; the last two count all your challenges). **Your groups** shows a card for every group challenge you are in (newest joined first, up to 50). Each card links to that challenge's Members tab and shows the name, an "Owner" pill when it is yours, "x of y unlocked" with a progress bar, "Rank r of m" and either "Leader: <name> (n)" or "You are in the lead"; a finished group also gets a "Completed on <date>" pill. With no groups the page says "You are not in any groups yet." and offers **Create a challenge** and **Browse challenges**. **Recent activity** lists the 15 newest unlocks by anyone in your groups (your own show as "You"), each with the challenge name as a link and the date; if there are none it says "No unlocks in your groups yet." **In progress** shows up to 6 challenges that are not groups, that you joined and have not finished; the section is left out when there are none. The page loads all of this from one request, `GET /api/dashboard` (see [Home dashboard](#home-dashboard-and-ranking)).
 
@@ -36,11 +37,13 @@ The pages, in the order you would click through them. Every page except the land
 
 **Game Detail** (`/games/:appId`). One game: icon, playtime, completion bar, then every achievement with its icon (greyed when locked; an achievement with no icon shows a check tile when unlocked and a padlock tile when locked), description, a "Hidden" pill, rarity ("4.3% of players", "Under 0.1% of players" or "Rarity unknown") and status ("Unlocked 3/14/2025", "Unlocked", "Locked", or "Not synced" if you have not synced that game). Secret achievements without a description say so. A **Show** menu (All, Locked, Unlocked, Hidden), a **Sort** menu (Steam order, rarest, most common, name, recently unlocked) and a name search narrow the list in the browser. **Sync this game** (Steam users) syncs just that game. Achievements added by mods of this game appear in a "Mod achievements" section grouped by mod. A game that is not in your library shows the server's message and a link back.
 
-**Browsing challenges** (`/challenges`). Public challenges that contain at least one achievement, newest update first (up to 100). Each card shows the name, creator and quote, then pills for difficulty, achievement count and joined count (plus Public or Private on My challenges), then the game names, then the tags as pills (a group challenge also gets a "Group" pill after the other fact pills), and for challenges you joined a progress bar and a "Completed" pill. Three dropdowns filter by tag, game and difficulty, with **Clear filters**. The filters live in the URL (`?tag=...&appId=...&difficulty=...`) so a filtered view can be linked and survives a reload. The game filter also finds challenges built from that game's mod achievements.
+**Browsing challenges** (`/challenges`). Public challenges that contain at least one achievement, newest update first (up to 100). Each card shows the name, creator and quote, then pills for difficulty, achievement count and joined count (plus Public or Private on My challenges), then the game names, then the tags as pills (a challenge with at least one rating also shows a pill such as `★ 4.3 (12)` after the joined count, and a group challenge gets a "Group" pill after the other fact pills), and for challenges you joined a progress bar and a "Completed" pill. Three dropdowns filter by tag, game and difficulty, with **Clear filters**. The filters live in the URL (`?tag=...&appId=...&difficulty=...`) so a filtered view can be linked and survives a reload. The game filter also finds challenges built from that game's mod achievements.
 
-**Challenge Detail and joining** (`/challenges/:id`). Name, quote, and pills for creator, difficulty, joined count, tags and (when it applies) "Private"; for the creator there is also an **Edit** link. A "Your progress" panel shows "3 of 7 unlocked", the percentage (42%) and a progress bar, plus a "Completed on <date>" pill once finished; it is shown whether or not you joined. **Join challenge** adds you; **Leave challenge** removes you. Below is the ordered achievement list: icon (greyed until unlocked), description, the creator's note, rarity, game (a link when you own it) and a status of Unlocked, Locked or Not in your library. Progress updates when you sync a game or a mod reports an unlock. A private challenge that is not yours and that you did not join answers "Challenge not found". A group challenge also shows a "Group" pill and, for its creator and members, the tabs **Achievements** and **Members (N)** (see [Group challenges](#group-challenges)). The two tabs work with the Left and Right arrow keys: the arrow selects the other tab and moves focus to it.
+**Challenge Detail and joining** (`/challenges/:id`). Name, quote, and pills for creator, difficulty, joined count, tags and (when it applies) "Private"; for the creator there is also an **Edit** link. The pills also include the rating, `★ 4.3 (12 ratings)` or `No ratings yet`. A "Your progress" panel shows "3 of 7 unlocked", the percentage (42%) and a progress bar, plus a "Completed on <date>" pill once finished; it is shown whether or not you joined. **Join challenge** adds you; **Leave challenge** removes you. Below is the ordered achievement list: icon (greyed until unlocked), description, the creator's note, rarity, game (a link when you own it) and a status of Unlocked, Locked or Not in your library. Progress updates when you sync a game or a mod reports an unlock. A private challenge that is not yours and that you did not join answers "Challenge not found". A group challenge also shows a "Group" pill and, for its creator and members, the tabs **Achievements** and **Members (N)** (see [Group challenges](#group-challenges)). The two tabs work with the Left and Right arrow keys: the arrow selects the other tab and moves focus to it. Everyone except the creator also gets a "Your rating" row of five star buttons and, once you have rated, **Clear rating**. At the end of the Achievements panel (so inside that tab on a group challenge) sits a **Comments** section with a form and the newest comments first. Both are described in [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards).
 
 **My challenges and the editor** (`/challenges/mine`, `/challenges/new`, `/challenges/:id/edit`). My challenges lists your own challenges (with **New challenge** and a **View** link each) and a "Challenges I joined" section. The editor has a details form (name, quote, difficulty, tags, public, and the checkbox "Group challenge: invite friends with a link") and, once saved, an ordered achievement list (a note per item, Move up, Move down, Remove) plus a picker: choose a game from your library, search its achievements and press Add (up to 100 items). **Save changes** sends the details and then the whole list. When saving an existing challenge, the details request includes `isPublic` and `isGroup` only if you changed them in this editor session (creating always sends both): otherwise a stale editor tab would send its old values back and could turn group off, which revokes the invite link; "Unsaved changes" shows until a save succeeds, and the browser asks before a reload or tab close while changes are unsaved. **Delete challenge** asks for confirmation. The picker lists only games with synced achievements, and mod achievements appear after the Steam ones with a "Mod: name" pill, so one challenge can mix Steam and mod achievements.
+
+**Leaderboards** (`/leaderboards`). Two cards from one request. **Rarest collections** ranks players by a rarity score (each unlocked achievement is worth 100 minus the percent of players who have it, so rare ones count most), with a rank badge, name, points and achievement count; your own row is marked "You", and if you are outside the top 25 a last row shows "Your rank: #r". **Fastest completions** lists the shortest times from joining a public challenge to finishing it, each with a link to the challenge. See [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards).
 
 **Mods and the mod dashboard** (`/mods`, `/mods/new`, `/mods/:id`). "My mods" and "All mods" (the second section lists other people's mods only) with name, parent game, author, achievement count and a "Linked" pill when you have an active link token. **Register a mod** takes a name, a description and a game from your library. On any mod's page a player can **Generate link token** (shown once; **Generate a new one** replaces it, **Revoke** disables it). On your own mod's page an extra **Mod dashboard** appears: **Save details**, **Delete mod**, **Add achievement** (API name, name, description, Hidden), Edit and Delete per achievement, and **Create key** / **Revoke** for API keys (the key is shown once). Nobody else sees the dashboard.
 
@@ -126,9 +129,11 @@ On the demo account after `npm run seed` (or on the live site):
 1. **Home, then Library.** Click "Try the demo account". You land on Home (groups, recent activity; see [Group challenges](#group-challenges) for what it shows). Open **Library** in the header: Emberfall is complete, Tidewrack Station is part way, Lanternwood has not been started. Change the sort to "Lowest completion".
 2. **Game Detail.** Open Emberfall. Try the Show and Sort menus. "Phoenix Rising" is hidden and rare; Lanternwood has an achievement under 0.1%.
 3. **Browse challenges.** Open **Challenges**. Filter by a tag and a difficulty, then reload the page: the filter is still there because it is in the address. Open "Tide Tamer" and see your partial progress.
-4. **Build a challenge.** Open **My challenges**, press **New challenge**, fill in the details, create it, then add a few achievements from the picker (include one of the Deep Embers mod achievements), reorder them and press **Save changes**. Mark it public and it shows up in Challenges.
-5. **Unlock a mod achievement.** Open **Mods**, then "Deep Embers" (your mod). Click **Open the test console for this mod** (a link), press **Create a key for me**, then **Generate a link token for me**, choose `lava_walker` and press **Send unlock**. The log shows a `curl` command, `200 OK` and `newlyUnlocked: true`. Send again: still 200, now `newlyUnlocked: false`. Open the challenge "Deep Embers Run": it is now complete, because that unlock was the last one it needed.
-6. **Reset.** The demo account is shared, so the sample data may have been changed by someone else. Press **Reset sample data** (on the Library or the Test console page), confirm, and the sample world is put back. It can be pressed at most once every two minutes. The same button also loads the sample data into a database that was migrated but not seeded, once you have signed in with the demo account.
+4. **Rate and comment.** On "Tide Tamer" (created by Sample Author, so you may rate it) the rating pill reads `★ 4.0 (3 ratings)` right after a fresh seed and "Your rating" shows 3 stars pressed (Demo Player's seeded rating). Press the 5th star: the pill updates at once without a reload, to `★ 4.7 (3 ratings)` if the three seeded ratings are still there. Press **Clear rating** to remove yours. Under the achievements, type a comment, press **Post comment**, then press **Delete** and **Confirm delete** on it. Open one of your own challenges: it has no rating buttons, because a creator cannot rate their own challenge.
+5. **Build a challenge.** Open **My challenges**, press **New challenge**, fill in the details, create it, then add a few achievements from the picker (include one of the Deep Embers mod achievements), reorder them and press **Save changes**. Mark it public and it shows up in Challenges.
+6. **Unlock a mod achievement.** Open **Mods**, then "Deep Embers" (your mod). Click **Open the test console for this mod** (a link), press **Create a key for me**, then **Generate a link token for me**, choose `lava_walker` and press **Send unlock**. The log shows a `curl` command, `200 OK` and `newlyUnlocked: true`. Send again: still 200, now `newlyUnlocked: false`. Open the challenge "Deep Embers Run": it is now complete, because that unlock was the last one it needed.
+7. **Leaderboards.** Open **Leaderboards** in the header. **Rarest collections** shows at least three players after a seed, each with a score in points; **Fastest completions** shows at least two finished runs, each linking to its challenge.
+8. **Reset.** The demo account is shared, so the sample data may have been changed by someone else. Press **Reset sample data** (on the Library or the Test console page), confirm, and the sample world is put back. It can be pressed at most once every two minutes. The same button also loads the sample data into a database that was migrated but not seeded, once you have signed in with the demo account.
 
 The completing unlock works once per reset: after `lava_walker` is unlocked, the console answers `newlyUnlocked: false`. To try a fresh unlock without resetting, add a new achievement to the mod, put it in a challenge you can edit, join that challenge, then unlock it from the console.
 
@@ -222,9 +227,65 @@ Removing a member needs the creator's session, so sign in as Sample Author in a 
 
 In PowerShell use `curl.exe`, put each command on one line and escape the quotes in `-d` as described under the [Mod Achievement API](#mod-achievement-api-for-mod-authors). Challenge ids differ between databases; find Tide Tamer's from the address bar when you open it. `npm test` covers the same rules (see [Testing](#testing)).
 
+## Ratings, comments and leaderboards
+
+These are stretch features 1 and 2 from `PROPOSAL.md` (ratings and comments, and leaderboards), built after the core app was working. `PROPOSAL.md` itself is unchanged. They add one migration (`005_ratings_and_comments.sql`, two tables, so they do change the schema) and routes in `server/src/routes/ratings.js`, `comments.js` and `leaderboards.js`. Their SQL is in `server/src/feedbackQueries.js` and `server/src/leaderboardQueries.js`, and the input checks are in `server/src/feedbackInput.js`. The design is in `docs/superpowers/specs/2026-12-18-stretch-ratings-comments-leaderboards-design.md`. The third stretch feature, AI suggestions, was not built.
+
+**Ratings.** Anyone who can see a challenge can give it 1 to 5 stars, except its creator (403 `You cannot rate your own challenge`). You do not have to have joined it. One rating per user and challenge: rating again replaces the old one, and **Clear rating** removes it. The Challenge Detail page shows a pill such as `★ 4.3 (12 ratings)` (the average always has one decimal; `★ 5.0 (1 rating)` for a single rating; `No ratings yet` when there are none) and, for everyone except the creator, a "Your rating" group of five buttons named `1 star` to `5 stars`. Every star up to your rating is shown as pressed (`aria-pressed`). The buttons are disabled while a request runs, and the pill and buttons update from the server's answer without reloading the page. An error shows in a red message under the buttons. Browse cards and the "Challenges I joined" list show `★ 4.3 (12)` when a challenge has at least one rating. The cards under "My challenges" (your own) come from a different route and show no rating.
+
+**Comments.** Anyone who can see a challenge can read and post plain-text comments, the creator included. A comment is trimmed, then must be 1 to 1000 characters (counted in characters, as Postgres counts them) and contain no NUL character; the form's text area has `maxLength` 1000. Comments are listed newest first, at most 100, and a list of exactly 100 adds the note "Showing the 100 newest comments." The author and the creator of the challenge (who moderates their own challenge) see a **Delete** button, which turns into **Confirm delete** and **Cancel** (no browser pop-up, the same pattern as removing a group member). Comments are shown as text, never as HTML, and line breaks are kept. The comments load with their own request, so if that request fails the section shows the error and **Try again** while the rest of the page keeps working. The page also keeps what you just posted or deleted on screen even if the reload that follows fails.
+
+**Leaderboards** (`/leaderboards`, `GET /api/leaderboards`). There is no leaderboard table: both boards are computed from existing tables on every request.
+- **Rarest collections.** A player's score is the sum of `100 - global_pct` over every achievement they unlocked whose rarity (`global_pct`, the percent of all players who have it) is known, rounded to a whole number. An achievement 3% of players have is worth 97 points; one 80% have is worth 20. Achievements with unknown rarity (all mod achievements, and Steam ones for which Steam gave no figure) add nothing, and a player with no scoring unlock is not ranked. Ranks follow the project's tie rule (ties share a rank and the next rank is skipped: 1, 1, 3). The top 25 are listed, and `you` is your own row even when it is below the top 25.
+- **Fastest completions.** One row per player and challenge, for public challenges with at least one item that the player has completed, ordered by the time from joining to completing (`completed_at - joined_at`), shortest first, then earliest finish, at most 25. Runs of under 60 seconds are left out: joining a challenge you have already finished stamps it complete in the same request, which is not a fast run and would fill the board. Private challenges are left out so their names do not leak. The page shows each time with `formatDuration` (`45 s`, `12 min`, `3 h 5 min`, `2 d 4 h`: the two largest units, rounded down).
+
+**Concepts worth knowing.**
+- **Computed on read, like progress.** The rating average and count are never stored. `RATING_SUMMARY_SQL` works them out from `challenge_ratings` every time a challenge is read, so they cannot drift from the data. The same is true of both leaderboards.
+- **A rating is an upsert.** `INSERT ... ON CONFLICT (challenge_id, user_id) DO UPDATE` inserts the first rating and replaces a later one in a single statement, so the primary key (one rating per user and challenge) is also what makes "rate again" safe (see [Notable SQL](#notable-sql)).
+- **Numbers from Postgres need a cast.** `avg()` returns `NUMERIC`, and `count(*)` and `sum()` return `bigint` or `NUMERIC`; the `pg` library hands those to JavaScript as strings, which would reach the browser as `"4.3"` instead of `4.3`. The SQL casts them (`::float8`, `::int`) so the JSON holds real numbers.
+- **Delete rules are checked twice.** The comment DELETE route checks the author or creator rule in JavaScript for a friendly 403, and the SQL (`DELETE ... USING challenges ... AND (cm.user_id = $3 OR c.creator_id = $3)`) repeats it, as the other write routes do. The comment must also belong to the challenge in the URL, so a comment id cannot be used to reach another challenge's comment.
+- **Visible means the usual rule.** Ratings and comments use the same visibility check as every challenge route: one you cannot see answers 404 `Challenge not found`, and a bad id answers 400.
+- **Deleting cascades.** The foreign keys are `ON DELETE CASCADE`, so deleting a challenge or a user also deletes their ratings and comments.
+- **The page keeps the latest rating it was told about.** The rating pill shows the summary from the page load, replaced by the answer to your own last rate or clear. Another person's new rating appears the next time the page loads, not while it is open.
+
+### Verify ratings, comments and leaderboards locally
+
+You need the app running with seeded data (`npm run migrate`, `npm run seed`, `npm run server-dev` and `npm run client-dev`).
+
+1. Sign in as the demo account and open "Tide Tamer" (it has three seeded ratings and a comment). Rate it, clear the rating, post and delete a comment, as in step 4 of [Try it in five minutes](#try-it-in-five-minutes).
+2. Open **Leaderboards**. Both cards have rows after a seed.
+3. Sign in as **Sample Author**, open "Tide Tamer" (Author's own challenge): no rating buttons. Open "Lantern Walk" (created by Demo Player): rating buttons are there, and Author already has a seeded rating on it.
+4. In `psql`: `SELECT challenge_id, user_id, rating FROM challenge_ratings ORDER BY 1, 2;` and `SELECT id, challenge_id, user_id, left(body, 30) FROM challenge_comments ORDER BY created_at DESC;`
+
+The same from a terminal (bash; `player.txt` and `author.txt` are cookie files made as in [Verify it locally](#verify-it-locally); replace 2 with the id of Tide Tamer):
+
+```
+# Rate (5 stars), answer: {"rating":{"average":...,"count":...,"mine":5}}
+curl -b player.txt -X PUT http://localhost:3000/api/challenges/2/rating \
+  -H "Content-Type: application/json" -d '{"rating":5}'
+
+# The creator cannot rate their own challenge: 403 "You cannot rate your own challenge"
+curl -b author.txt -X PUT http://localhost:3000/api/challenges/2/rating \
+  -H "Content-Type: application/json" -d '{"rating":5}'
+
+# A string is refused: 400 "Rating must be a whole number from 1 to 5"
+curl -b player.txt -X PUT http://localhost:3000/api/challenges/2/rating \
+  -H "Content-Type: application/json" -d '{"rating":"5"}'
+
+# Post and list comments
+curl -b player.txt -X POST http://localhost:3000/api/challenges/2/comments \
+  -H "Content-Type: application/json" -d '{"body":"Nice list"}'
+curl -b player.txt http://localhost:3000/api/challenges/2/comments
+
+# Both leaderboards
+curl -b player.txt http://localhost:3000/api/leaderboards
+```
+
+In PowerShell use `curl.exe` and the quoting notes in [Verify it locally](#verify-it-locally). `npm test` covers these rules (see [Testing](#testing)).
+
 ## Database schema
 
-Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (the 12 proposal tables and `sessions`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns), `003_api_rate_limits.sql` and `004_group_challenges.sql` (the `is_group` column and the `challenge_invites` table, for [group challenges](#group-challenges), which go beyond the proposal). There are 16 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits`, `challenge_invites` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
+Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` and `CHECK` constraints. The schema is in `server/migrations/`: `001_initial_schema.sql` (the 12 proposal tables and `sessions`), `002_source_integrity_and_sync_columns.sql` (a composite foreign key and sync columns), `003_api_rate_limits.sql`, `004_group_challenges.sql` (the `is_group` column and the `challenge_invites` table, for [group challenges](#group-challenges), which go beyond the proposal) and `005_ratings_and_comments.sql` (the `challenge_ratings` and `challenge_comments` tables, for [ratings, comments and leaderboards](#ratings-comments-and-leaderboards)). There are 18 tables: the 12 from the project proposal plus `sessions`, `api_rate_limits`, `challenge_invites`, `challenge_ratings`, `challenge_comments` and the migration bookkeeping table `schema_migrations`. Every table uses an `INTEGER GENERATED ALWAYS AS IDENTITY` primary key unless noted.
 
 | Table | Purpose and keys | Constraints that enforce rules |
 | --- | --- | --- |
@@ -242,14 +303,16 @@ Postgres enforces the rules wherever it can: foreign keys, `NOT NULL`, `UNIQUE` 
 | `challenge_items` | The achievements in a challenge, in order. `challenge_id`, `achievement_id`, `position`, `note` | `UNIQUE (challenge_id, achievement_id)` (no repeats); `UNIQUE (challenge_id, position)` declared `DEFERRABLE INITIALLY DEFERRED` (checked at commit, so a reorder can swap positions inside one transaction); `position >= 0`; `note` at most 500 characters; `challenge_id` cascades, but `achievement_id` is `ON DELETE RESTRICT`, so an achievement used by a challenge cannot be deleted |
 | `challenge_tags` | Tags of a challenge. Primary key (`challenge_id`, `tag`) | `tag = lower(tag)` and 1 to 30 characters; `tag` is plain text, not a foreign key to a tag table; `challenge_id` cascades with the challenge |
 | `challenge_invites` | Invite links of group challenges (migration 004). `challenge_id`, `token_hash`, `created_at`, `revoked_at` | `token_hash` UNIQUE and holds a SHA-256 hash, never the token; `challenge_id` references `challenges` (cascade); the partial unique index `challenge_invites_one_active` on (`challenge_id`) `WHERE revoked_at IS NULL` allows one working link per challenge and any number of revoked ones |
+| `challenge_ratings` | One star rating per user and challenge (migration 005). Primary key (`challenge_id`, `user_id`), `rating`, `created_at`, `updated_at` (set to `now()` when a rating is replaced; `created_at` keeps its first value) | `rating` is a `SMALLINT` with `CHECK (rating BETWEEN 1 AND 5)`; the primary key allows one rating per user and challenge; both foreign keys cascade; index `challenge_ratings_user_id` on `user_id` |
+| `challenge_comments` | Comments on a challenge (migration 005). `challenge_id`, `user_id`, `body`, `created_at` | `CHECK (char_length(body) BETWEEN 1 AND 1000)`; both foreign keys cascade; index `challenge_comments_challenge_created` on (`challenge_id`, `created_at DESC`) for the newest-first list, and `challenge_comments_user_id` |
 | `challenge_participants` | Who joined a challenge. Primary key (`challenge_id`, `user_id`), `joined_at`, `completed_at` (set once, when the user has every item unlocked) | Both foreign keys cascade; index on `user_id` |
 | `schema_migrations` | Created by the migration runner, not by a migration file. Primary key `name` (the file name), `applied_at` | Records which migration files have run |
 
-Besides the indexes that primary keys and `UNIQUE` constraints create, `001_initial_schema.sql` adds: `users_single_demo` (partial unique, above), `sessions_user_id`, `games_parent_game_id`, `mods_author_id`, `api_keys_mod_id`, `link_tokens_user_mod`, `user_games_game_id`, `user_achievements_achievement_id`, `challenges_creator_id`, `challenge_items_achievement_id`, `challenge_tags_tag` and `challenge_participants_user_id`. They support the foreign-key lookups and joins below.
+Besides the indexes that primary keys and `UNIQUE` constraints create, `001_initial_schema.sql` adds: `users_single_demo` (partial unique, above), `sessions_user_id`, `games_parent_game_id`, `mods_author_id`, `api_keys_mod_id`, `link_tokens_user_mod`, `user_games_game_id`, `user_achievements_achievement_id`, `challenges_creator_id`, `challenge_items_achievement_id`, `challenge_tags_tag` and `challenge_participants_user_id`. They support the foreign-key lookups and joins below. Migration 005 adds `challenge_ratings_user_id`, `challenge_comments_challenge_created` and `challenge_comments_user_id`.
 
 ### Migrations
 
-Migrations are numbered plain `.sql` files in `server/migrations/`. The runner (`server/src/migrate.js`) applies each file that is not yet in `schema_migrations`, in name order, each inside its own transaction together with the row that records it, so a failed file leaves nothing half-applied. Never edit a migration that has run; add a new numbered file instead. The Home page and group extras (rank, recent unlocks, member removal) added no migration. Production had migrations 001, 002 and 003 applied when this section was last checked; run `004_group_challenges.sql` there (see [Running migrations against production](#running-migrations-against-production)) before deploying the group challenge code, or the challenge routes fail because the `is_group` column does not exist.
+Migrations are numbered plain `.sql` files in `server/migrations/`. The runner (`server/src/migrate.js`) applies each file that is not yet in `schema_migrations`, in name order, each inside its own transaction together with the row that records it, so a failed file leaves nothing half-applied. Never edit a migration that has run; add a new numbered file instead. The Home page and group extras (rank, recent unlocks, member removal) added no migration, and neither do the leaderboards. Production has migrations 001 to 004 applied; run `005_ratings_and_comments.sql` there (see [Running migrations against production](#running-migrations-against-production)) before deploying the ratings and comments code, or the challenge routes fail because the `challenge_ratings` table does not exist (every challenge response now reads it).
 
 ### Notable SQL
 
@@ -281,6 +344,70 @@ UPDATE challenge_participants cp SET completed_at = now()
 **Rate limit in one statement.** The mod API counts requests per key with a single upsert on `api_rate_limits` (`server/src/rateLimit.js`): insert a row with count 1, and on conflict either start a new window (if the stored window is more than 60 seconds old) or add 1. The upsert locks that key's row, so simultaneous requests are counted one after another and exactly 60 get through per window.
 
 **Replacing a challenge's items.** In one transaction: lock the challenge row (`SELECT ... FOR UPDATE`, so two saves of the same challenge run one after the other), check that every requested achievement belongs to a game in the user's library (a mod's achievements count when the user owns its parent game), delete the old items, insert the new ones with `WITH ORDINALITY` supplying `position`, and update completions. Any failure rolls everything back.
+
+**Rating a challenge is an upsert.** The same idea as the unlock statement above: insert the viewer's rating, and if that user already rated this challenge (the primary key (`challenge_id`, `user_id`) would be repeated), replace it instead. `EXCLUDED` is the row that was refused, so `EXCLUDED.rating` is the new rating. `created_at` is not mentioned, so it keeps its first value, and `updated_at` moves to `now()`:
+
+```sql
+INSERT INTO challenge_ratings (challenge_id, user_id, rating)
+VALUES ($1, $2, $3)
+ON CONFLICT (challenge_id, user_id) DO UPDATE SET rating = EXCLUDED.rating, updated_at = now()
+```
+
+**The rating summary is one aggregate query.** An *aggregate* function (`avg`, `count`, `max`) collapses many rows into one. Because this query has no `GROUP BY`, it always returns exactly one row, even for a challenge nobody has rated:
+
+```sql
+SELECT round(avg(rating), 1)::float8 AS average,
+       count(*)::int AS count,
+       max(rating) FILTER (WHERE user_id = $2) AS mine
+  FROM challenge_ratings
+ WHERE challenge_id = $1
+```
+
+`avg` of no rows is NULL, so an unrated challenge has `average: null`. `FILTER (WHERE ...)` limits one aggregate to some rows: `max(rating)` sees only the viewer's own row (there is at most one), so `mine` is their rating, or NULL when they have not rated. The browse list computes the average and count with two subqueries in `BROWSE_SQL` instead (`rating_average` and `rating_count`), so a browse row needs no extra request.
+
+**Rarest collections: a CTE and a window function.** A *CTE* (common table expression, the `WITH name AS (...)` part) is a named subquery that the statement after it can read like a table. A *window function* computes a value for each row from a set of related rows without collapsing them into one row (a `GROUP BY` would collapse them). In `server/src/leaderboardQueries.js` the ranking is built once as a CTE, and two statements reuse it (`RARITY_TOP_SQL` for the first 25 rows, `RARITY_YOU_SQL` for the viewer's own row, wherever it is):
+
+```sql
+WITH scored AS (
+  SELECT u.id AS user_id, u.display_name, u.avatar_url,
+         round(sum(100 - a.global_pct))::int AS score,
+         count(*)::int AS unlocked_count
+    FROM user_achievements ua
+    JOIN achievements a ON a.id = ua.achievement_id
+    JOIN users u ON u.id = ua.user_id
+   WHERE a.global_pct IS NOT NULL
+   GROUP BY u.id
+), ranked AS (
+  SELECT scored.*, RANK() OVER (ORDER BY score DESC)::int AS rank
+    FROM scored
+)
+SELECT rank, user_id, display_name, avatar_url, (user_id = $1) AS is_you, score, unlocked_count
+  FROM ranked
+ ORDER BY rank, display_name, user_id
+ LIMIT 25
+```
+
+`scored` has one row per user: it adds up `100 - global_pct` over that user's unlocks. `WHERE a.global_pct IS NOT NULL` drops unlocks with unknown rarity, so they add nothing and a user with only those has no row. `ranked` adds the rank with `RANK() OVER (ORDER BY score DESC)`: `OVER (...)` is what makes it a window function, and it numbers the rows from the highest score, giving ties the same number and skipping the numbers after them (scores 300, 300, 120 get ranks 1, 1, 3), which is the project's tie rule. The score is rounded once, after summing, so rounding does not pile up. The final `ORDER BY rank, display_name, user_id` makes the order of tied rows stable.
+
+**Fastest completions.** One statement over `challenge_participants` (`FASTEST_SQL`):
+
+```sql
+SELECT u.id AS user_id, u.display_name, u.avatar_url, (u.id = $1) AS is_you,
+       c.id AS challenge_id, c.name AS challenge_name,
+       floor(extract(epoch FROM p.completed_at - p.joined_at))::int AS seconds,
+       p.completed_at
+  FROM challenge_participants p
+  JOIN challenges c ON c.id = p.challenge_id
+  JOIN users u ON u.id = p.user_id
+ WHERE p.completed_at IS NOT NULL
+   AND c.is_public
+   AND EXISTS (SELECT 1 FROM challenge_items ci WHERE ci.challenge_id = c.id)
+   AND p.completed_at - p.joined_at >= interval '60 seconds'
+ ORDER BY p.completed_at - p.joined_at ASC, p.completed_at ASC, u.id ASC, c.id ASC
+ LIMIT 25
+```
+
+Subtracting two timestamps gives an *interval*; `extract(epoch FROM ...)` turns it into seconds and `floor` and `::int` into a whole number. `completed_at` is the value the completion statement stamps (see above), so this board reads a stored fact and needs no joins to `user_achievements`. The `>= interval '60 seconds'` line is the 60-second floor described under [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards).
 
 ## Sessions and Steam sign-in
 
@@ -348,10 +475,10 @@ Input limits (checked in `server/src/challengeInput.js` for friendly messages; t
 | Route | Who | Body | Success | Errors |
 | --- | --- | --- | --- | --- |
 | `POST /api/challenges` | signed in | `{ name, quote?, difficulty?, isPublic?, isGroup?, tags? }` | 201 `{ challenge }`; with `isGroup: true` the creator is joined too | 400 field messages |
-| `GET /api/challenges` | signed in | query `tag`, `appId`, `difficulty` (1 to 5), `joined=1` (all optional) | 200 `{ challenges }`: public challenges with at least one item, or with `joined=1` the challenges you joined (even private or empty). Each has `id, name, quote, difficulty, isPublic, isGroup, tags, gameNames, creatorName, isOwner, itemCount, unlockedCount, participantCount, joined, completedAt, updatedAt`; newest update first, at most 100 | 400 `Invalid filter` (a repeated parameter), `Invalid tag`, `Invalid app id`, `Invalid difficulty`, `Invalid joined filter`. An empty value means no filter; unknown parameters are ignored |
+| `GET /api/challenges` | signed in | query `tag`, `appId`, `difficulty` (1 to 5), `joined=1` (all optional) | 200 `{ challenges }`: public challenges with at least one item, or with `joined=1` the challenges you joined (even private or empty). Each has `id, name, quote, difficulty, isPublic, isGroup, tags, gameNames, creatorName, isOwner, itemCount, unlockedCount, participantCount, ratingAverage, ratingCount, joined, completedAt, updatedAt`; `ratingAverage` is the mean rounded to one decimal as a number, or `null` when `ratingCount` is 0; newest update first, at most 100 | 400 `Invalid filter` (a repeated parameter), `Invalid tag`, `Invalid app id`, `Invalid difficulty`, `Invalid joined filter`. An empty value means no filter; unknown parameters are ignored |
 | `GET /api/challenges/filters` | signed in | none | 200 `{ tags: [{ tag, count }], games: [{ appId, name, count }] }` from public non-empty challenges (up to 50 tags, most used first; Steam games by name; a mod's achievements count toward its parent game) | none |
 | `GET /api/challenges/mine` | signed in | none | 200 `{ challenges }` (`id, name, quote, difficulty, isPublic, isGroup, tags, itemCount, updatedAt`), most recently updated first | none |
-| `GET /api/challenges/:id` | signed in, if visible | none | 200 `{ challenge }`: the fields above plus `creatorName, isOwner, createdAt, joined, joinedAt, completedAt, unlockedCount, itemCount, participantCount` and ordered `items` (`achievementId, position, note, name, description, iconUrl, hidden, globalPct, unlocked, gameName, gameAppId, gameIconUrl, inLibrary`). `unlockedCount`, `joined` and `completedAt` are always your own. Every challenge object has `isGroup`; for the creator of a group challenge it also has `invite: { createdAt }` or `null` (never the token) | 400 `Invalid challenge id`; 404 `Challenge not found` |
+| `GET /api/challenges/:id` | signed in, if visible | none | 200 `{ challenge }`: the fields above plus `creatorName, isOwner, createdAt, joined, joinedAt, completedAt, unlockedCount, itemCount, participantCount` and ordered `items` (`achievementId, position, note, name, description, iconUrl, hidden, globalPct, unlocked, gameName, gameAppId, gameIconUrl, inLibrary`). `unlockedCount`, `joined` and `completedAt` are always your own. Every challenge object has `isGroup` and `rating` (`{ average, count, mine }`: the mean to one decimal or `null`, how many ratings, and your own rating 1 to 5 or `null`; the create, edit and join routes return it too, because they return the same object); for the creator of a group challenge it also has `invite: { createdAt }` or `null` (never the token) | 400 `Invalid challenge id`; 404 `Challenge not found` |
 | `PATCH /api/challenges/:id` | creator | any of `name, quote, difficulty, isPublic, isGroup, tags` (sending `tags` replaces the whole list; changing `isGroup` from false to true joins the creator, and from true to false revokes the invite link) | 200 `{ challenge }` | 400 `Nothing to update` or field messages; 403; 404 |
 | `PUT /api/challenges/:id/items` | creator | `{ items: [{ achievementId, note? }] }`: replaces the whole ordered list (array order is the order; `[]` clears it) | 200 `{ challenge }` | 400 `items must be a list`, `A challenge can have at most 100 achievements`, `Each item needs a valid achievementId`, `Notes must be 500 characters or fewer`, `An achievement can only appear once in a challenge`, `Every achievement must come from a game in your library`; 403; 404 |
 | `POST /api/challenges/:id/join` | signed in, if visible | none | 200 `{ challenge }` with `joined: true`; joining twice changes nothing | 400; 404 |
@@ -379,6 +506,25 @@ Concepts and the reasons behind these routes are in [Group challenges](#group-ch
 - `activity`: the 15 newest unlocks by any member of those groups, you included: `{ challengeId, challengeName, userId, displayName, avatarUrl, isYou, achievementName, unlockedAt }`.
 - `inProgress`: non-group challenges you joined and have not completed, most recently joined first, at most 6: `{ id, name, itemCount, unlockedCount }`.
 - `stats`: `{ groupCount, joinedCount, completedCount }`; joined and completed count all your challenges, not only groups.
+
+### Ratings, comments and leaderboards
+
+Concepts and the reasons behind these routes are in [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards). All need a signed-in user and use the visibility rule from [Challenges](#challenges): a bad id answers 400 `Invalid challenge id`, and a challenge you cannot see answers 404 `Challenge not found`. A rating summary is `{ average, count, mine }`.
+
+| Route | Who | Body | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `PUT /api/challenges/:id/rating` | signed in, if visible, not the creator | `{ rating }`: a JSON number that is a whole number from 1 to 5 (the string `"4"` is refused) | 200 `{ rating: summary }`; inserts your rating or replaces it with one upsert | 400 `Invalid challenge id`; 404; 403 `You cannot rate your own challenge`; 400 `Request body must be a JSON object`; 400 `Rating must be a whole number from 1 to 5` (the checks run in this order) |
+| `DELETE /api/challenges/:id/rating` | signed in, if visible | none | 200 `{ rating: summary }`; removes only your own rating, also fine when you have none | 400; 404 |
+| `GET /api/challenges/:id/comments` | signed in, if visible | none | 200 `{ comments: [{ id, userId, displayName, avatarUrl, body, createdAt, isYou, canDelete }] }`, newest first, at most 100; `canDelete` is true for the comment's author and for the challenge's creator | 400; 404 |
+| `POST /api/challenges/:id/comments` | signed in, if visible (the creator too) | `{ body }`: a string, trimmed, then 1 to 1000 characters, no NUL | 201 `{ comment }` (same shape as above, with `isYou` and `canDelete` true) | 400 `Invalid challenge id`; 404; 400 `Request body must be a JSON object`; 400 `Comment must be 1 to 1000 characters` |
+| `DELETE /api/challenges/:id/comments/:commentId` | the comment's author or the challenge's creator | none | 200 `{ ok: true }` | 400 `Invalid challenge id` / `Invalid comment id`; 404 `Challenge not found`; 404 `Comment not found` (no such comment on that challenge); 403 `You can only delete your own comments` |
+| `GET /api/leaderboards` | signed in | none | 200 `{ rarity, fastest }` (below the table) | 401 |
+
+`GET /api/leaderboards` returns (see [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards) for the rules):
+
+- `rarity.top`: at most 25 rows `{ rank, userId, displayName, avatarUrl, isYou, score, unlockedCount }`, ordered by rank, then display name, then user id. `score` is a whole number and `unlockedCount` is the number of unlocks that counted.
+- `rarity.you`: `{ rank, score, unlockedCount }` for the viewer, even when they are not in the top 25, or `null` when the viewer has no unlock with a known rarity.
+- `fastest`: at most 25 rows `{ userId, displayName, avatarUrl, isYou, challengeId, challengeName, seconds, completedAt }`, fewest `seconds` first, then earliest `completedAt`.
 
 ### Mods, keys and link tokens
 
@@ -450,11 +596,12 @@ These use bash syntax with `\` line continuations. In PowerShell write each comm
 - four games ("Emberfall", "Tidewrack Station", "Lanternwood", "Cinder Circuit"; Steam app ids 2000000001 to 2000000004, far above any real app id);
 - three sample users with SteamIDs made of zeros and a final digit (Sample Author, Sample Player, Sample Rival);
 - two mods: Deep Embers (owned by the demo user, with an active and a revoked API key) and Night Shift (owned by Sample Author). No link tokens are seeded and the key plaintexts are thrown away, so nothing secret exists; the Test console makes fresh ones;
-- seven challenges (six public, one private), with joins by the demo user and the sample users. "Tide Tamer" (by Sample Author) is a group challenge: its creator, Demo Player, Sample Player and Sample Rival are its four members; Sample Player has 4 of its 5 achievements, Demo Player has 2, Sample Author has 1, and Sample Rival has none. No invite link is seeded; create one from its Members tab.
+- seven challenges (six public, one private), with joins by the demo user and the sample users. "Tide Tamer" (by Sample Author) is a group challenge: its creator, Demo Player, Sample Player and Sample Rival are its four members; Sample Player has 4 of its 5 achievements, Demo Player has 2, Sample Author has 1, and Sample Rival has none. No invite link is seeded; create one from its Members tab;
+- 14 ratings on the six public challenges (never by a challenge's own creator; "Ember Ascent" has three different values, 5, 4 and 3, so its average is not a round number) and six short made-up comments on four of them, each with its own time, so the newest-first order is always the same. Demo Player has rated and commented on some, so the Rating and Comments sections can be tried straight away. The leaderboards need no seed rows: they are computed from the unlocks and joins above.
 
 It also covers edge cases on purpose: hidden achievements (a Steam one with no description, a mod one whose description the demo user cannot read until unlocking it) and an achievement rarer than 0.1%. The demo user has finished Emberfall, is half way through Tidewrack Station and has not started Lanternwood. "Deep Embers Run" is one unlock away from done: unlock the demo mod's `lava_walker` through `POST /api/v1/unlock` and it completes. Dates are computed from the current time, so the data always looks recent. The data itself is in `server/src/seedData.js`; the SQL that loads it is in `server/src/seed.js`. Completion times are never written by hand: the seed runs the same completion statement the app uses.
 
-**What a seed or reset removes.** It deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins and link tokens, then recreates them. Real users keep their accounts, games and own challenges, but a re-seed removes some of their data: their joins and completions in the sample challenges (those challenges are deleted), their link tokens for the sample mods and their unlocks of those mods' achievements (the mods are deleted), and any of their own challenge items that point at a sample achievement (a challenge left with no items is no longer complete for anyone).
+**What a seed or reset removes.** It deletes the challenges and mods created by the demo and sample users, the sample games and the three sample users, and the demo user's library, unlocks, joins, link tokens, ratings and comments, then recreates them (Demo Player is kept, so its ratings and comments are deleted explicitly, including ones on real users' challenges; the sample users' and sample challenges' ratings and comments go with them through the foreign keys' cascade). Real users keep their accounts, games and own challenges, but a re-seed removes some of their data: their joins and completions in the sample challenges (those challenges are deleted), their link tokens for the sample mods and their unlocks of those mods' achievements (the mods are deleted), and any of their own challenge items that point at a sample achievement (a challenge left with no items is no longer complete for anyone). Real users' own ratings and comments on real challenges stay.
 
 **One transaction.** The seed is one transaction: if it fails, nothing changes and it can be run again. A Postgres advisory lock (an application-chosen number, here 2610, that a transaction can take so others asking for it wait) is held until commit or rollback, so two seeds or resets cannot interleave (`npm run seed` waits for the lock; the website's reset does not wait, see below). It does not lock the other tables, so it can lose a race with live traffic (for example a player joining a sample challenge at that moment); running it again fixes that.
 
@@ -470,10 +617,10 @@ npm test
 
 runs the server tests, then the client tests (so the client tests do not run when a server test fails). It needs the `groupachievements_test` database from the quick start and `TEST_DATABASE_URL` in `.env`.
 
-- **Server** (`server/test/`, Node's built-in test runner, one file at a time): each route test file that uses the database wipes the test database (`DROP SCHEMA public CASCADE`), rebuilds it by running the real migrations and calls the real Express app over HTTP. That is why `TEST_DATABASE_URL` must end in `_test`: the runner refuses anything else. Unit test files (input checks, cookies, secrets, the Steam API and OpenID helpers) call functions directly and do not touch the database. "Fake Steam" is a fake `fetch` function (`server/test/steamFixtures.js`) that the tests install with `app.set('steamFetch', ...)`; it is not a server, and no test calls the real Steam. Covered: sign-in and sessions (including the OpenID checks and sample-player sign-in), group challenges, invite links, the members list, member removal and group activity, the Home dashboard, the demo reset, sync and its cooldowns, games, challenges (create, edit, items, browse filters, join, completion), mods, keys and link tokens, the public mod API (including the rate limit and 405s), the seed and its target check, the migration runner, and the schema constraints.
-- **Client** (`client/test/`, the same runner): only the pure logic, such as sorting, filtering, formatting, query-string building, grouping, the rank rule, the challenge request body, the page load-state rules and the pending-invite storage helper. No database is needed.
+- **Server** (`server/test/`, Node's built-in test runner, one file at a time): each route test file that uses the database wipes the test database (`DROP SCHEMA public CASCADE`), rebuilds it by running the real migrations and calls the real Express app over HTTP. That is why `TEST_DATABASE_URL` must end in `_test`: the runner refuses anything else. Unit test files (input checks, cookies, secrets, the Steam API and OpenID helpers) call functions directly and do not touch the database. "Fake Steam" is a fake `fetch` function (`server/test/steamFixtures.js`) that the tests install with `app.set('steamFetch', ...)`; it is not a server, and no test calls the real Steam. Covered: sign-in and sessions (including the OpenID checks and sample-player sign-in), group challenges, invite links, the members list, member removal and group activity, the Home dashboard, ratings, comments and the leaderboards, the demo reset, sync and its cooldowns, games, challenges (create, edit, items, browse filters, join, completion), mods, keys and link tokens, the public mod API (including the rate limit and 405s), the seed and its target check, the migration runner, and the schema constraints.
+- **Client** (`client/test/`, the same runner): only the pure logic, such as sorting, filtering, formatting, query-string building, grouping, the rank rule, the rating and duration text, the challenge request body, the page load-state rules and the pending-invite storage helper. No database is needed.
 - **Not covered:** there are no browser, component or end-to-end tests. The UI's behaviour was checked by reading the code and by calling the API, not by automated tests.
-- **Steam sync against real Steam** has only been exercised against the fake `fetch` in the tests. No `STEAM_API_KEY` is configured on the live site yet, so Steam sync there answers 503.
+- **Steam sync against real Steam** is tested only against the fake `fetch`. The `STEAM_API_KEY` was added to the live site on 2026-12-11, so sync is configured there, but no automated test calls real Steam.
 
 ## Deployment
 
@@ -512,11 +659,11 @@ Postgres on Neon, created through the Vercel Marketplace Neon integration and co
 | `DATABASE_URL_UNPOOLED` | Neon integration (direct) | Running migrations and the seed from your machine |
 | `SESSION_SECRET` | Set by hand (random 32 bytes, hex) | Session security |
 | `APP_URL` | Set by hand (the live URL) | Steam `return_to`, the post-login redirect, the `Secure` cookie flag |
-| `STEAM_API_KEY` | Set by hand (https://steamcommunity.com/dev/apikey) | Steam sync. Not configured in production yet, so sync there answers 503 |
+| `STEAM_API_KEY` | Set by hand (https://steamcommunity.com/dev/apikey) | Steam sync. Added to production on 2026-12-11 (before that, sync there answered 503) |
 
 ### Running migrations against production
 
-Migrations do not run on deploy; run them from your machine against the direct connection. Production had migrations 001, 002 and 003 applied and was seeded with the sample data when this was last checked; migration 004 (group challenges) is applied the same way, and the seed or **Reset sample data** afterwards loads the seeded group challenge. PowerShell:
+Migrations do not run on deploy; run them from your machine against the direct connection. Production has migrations 001 to 004 applied and was seeded with the sample data when this was last checked. Migration 005 (ratings and comments) must be applied the same way before the code that uses it is deployed, and the seed or **Reset sample data** afterwards loads the seeded ratings and comments. PowerShell:
 
 ```powershell
 vercel env pull .vercel/.env.production.local --environment=production
@@ -557,6 +704,7 @@ From the repository root, run `vercel deploy --prod` (a recent Vercel CLI is nee
 - **One game per sync request,** because of serverless time limits; the browser drives the loop.
 - **Demo account and seed** so the whole app can be graded without Steam or a public profile.
 - **Group challenges by invite link** (beyond the proposal, added by the owner's decision): membership reuses `challenge_participants`, the link token is stored only as a hash and travels in the URL fragment and a POST body, and Postgres enforces one active link per challenge (see [Group challenges](#group-challenges)). Standing and activity inside a group are derived from existing tables, with no new table (see [Home dashboard and ranking](#home-dashboard-and-ranking)).
+- **Ratings, comments and leaderboards** (stretch features, built after the core): ratings use one upsert on a primary key that allows one rating per user and challenge; the average and count are computed on read, not stored; the leaderboards have no table and are one CTE with `RANK() OVER` plus one join, with the 60-second floor and the public-only rule on the fastest board explained under [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards). Delete rules for comments are checked in the route and again in SQL.
 
 **Known limitations** (all deliberate or accepted, and true of the current code)
 
@@ -573,9 +721,17 @@ From the repository root, run `vercel deploy --prod` (a recent Vercel CLI is nee
 - **No pagination.** Lists are capped instead: browse and "challenges I joined" at 100 (the page says so when full), the mod list at 100, tag filter choices at 50. Your library, your own challenges and your link tokens are not capped.
 - **Expired sessions** are removed only when that same user next signs in (they stop working at once; the rows just stay until then).
 - **A game that has only mod achievements** does not appear in the challenge editor's game picker, which lists games with synced Steam achievements.
-- **Not verified against real Steam.** The sync code has only run against the fake `fetch` in the tests, because no `STEAM_API_KEY` is configured on the live site yet.
+- **Steam sync is tested only against a fake.** The sync code has only run against the fake `fetch` in the tests. The `STEAM_API_KEY` was added to the live site on 2026-12-11 and real Steam sign-in was confirmed to work there on 2026-12-14, but this README does not claim an end-to-end sync check on the live site.
 - **No browser tests;** the UI has automated tests for its pure logic only.
-- **Stretch features were not built.** The proposal's ratings and comments, leaderboards and AI suggestions are not part of this project. Group challenges are the one social feature that was added.
+- **AI suggestions were not built.** Of the proposal's stretch features, ratings, comments and leaderboards are built (see [Ratings, comments and leaderboards](#ratings-comments-and-leaderboards)); AI suggestions are not part of this project. Group challenges were also added beyond the proposal.
+- **Only other people can rate a challenge.** The creator cannot rate their own (403); everyone else who can see it can, joined or not.
+- **Comments are minimal.** They cannot be edited, there is no posting cooldown and no report button. The creator can delete any comment on their challenge, and only the 100 newest are shown (older ones stay in the database).
+- **The demo account's rating and comments are shared.** Every visitor signed in as Demo Player rates and comments as the same person, and a reset deletes Demo Player's ratings and comments, including ones on real users' challenges.
+- **Leaderboards show names to every signed-in user.** Every ranked player's display name appears to anyone signed in, including the public demo and sample accounts. Only public challenges appear on the fastest board.
+- **Mod achievements do not count toward the rarity score.** They have no global rate, and neither do Steam achievements Steam gave no figure for. Scores also move when a sync refreshes a game's rarity percentages.
+- **The fastest board measures from joining,** not from starting to play, and ignores completions within 60 seconds of joining (a challenge joined when already finished is stamped complete at once). One player can fill several of the 25 rows with different challenges.
+- **Ratings and comments update on reload.** The rating pill shows the summary from the page load, replaced by the answer to your own rate or clear, so a rating by someone else shows up only after a reload. The same goes for comments by others, which appear when the list reloads (after you post or delete, or when you reload the page).
+- **The leaderboards are computed on every request** over all unlocks, with no caching. That is fine at this size; a much larger database would need a stored or cached ranking.
 - **Invite links are shown once.** Only a hash is stored, so a lost link cannot be shown again; the creator makes a new one, which revokes the old one.
 - **Invite links never expire** and have no use limit; they work until revoked or until group is turned off.
 - **Removing a member is not a ban.** The creator can remove a member, but nothing records it, so that person can rejoin with the invite link or a public group's Join button. The creator stops a private group's rejoining by creating a new link.
