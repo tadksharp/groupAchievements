@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import ProgressBar from './ProgressBar.jsx';
 import { completionPercent } from '../lib/format.js';
+import { formatRatingShort } from '../lib/rating.js';
 
 // `extra` is an optional node shown at the bottom (My challenges passes a "View" link).
 export default function ChallengeCard({ challenge: c, to, extra }) {
@@ -9,6 +10,8 @@ export default function ChallengeCard({ challenge: c, to, extra }) {
   const facts = [`Difficulty ${c.difficulty} / 5`];
   if (c.itemCount !== undefined) facts.push(`${c.itemCount} ${c.itemCount === 1 ? 'achievement' : 'achievements'}`);
   if (c.participantCount !== undefined) facts.push(`${c.participantCount} joined`);
+  // Browse rows carry ratingAverage / ratingCount; "Challenges I joined" rows do not, and an unrated challenge shows nothing.
+  if (c.ratingCount > 0) facts.push(formatRatingShort(c.ratingAverage, c.ratingCount));
   if (c.isPublic !== undefined) facts.push(c.isPublic ? 'Public' : 'Private');
   if (c.isGroup) facts.push('Group');
 

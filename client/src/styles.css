@@ -1016,3 +1016,38 @@ img.avatar { object-fit: cover; }
 .activity-text { flex: 1 1 200px; overflow-wrap: anywhere; }
 .activity-challenge { overflow-wrap: anywhere; }
 .activity-date { margin: 0; white-space: nowrap; }
+
+/* ---- Ratings and comments ---- */
+.rating-control { margin-top: 16px; }
+.rating-control .button-row { margin-top: 0; gap: 8px; }
+.rating-label { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.rating-control .error { margin: 8px 0 0; }
+
+/* A star is a small square-ish button; the ones up to the viewer's rating use the accent colours. */
+button.rating-star { padding: 0 12px; font-size: 18px; }
+button.rating-star-on,
+button.rating-star-on:hover:not(:disabled) {
+  background: var(--accent-surface);
+  color: var(--accent-text);
+}
+
+.comments-form { margin: 0 0 16px; }
+.comments-form .error { margin: 0; }
+
+.comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* pre-wrap keeps the line breaks the author typed; anywhere breaks a very long word instead of widening the card. */
+.comment-body {
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-row .error { margin: 8px 0 0; }

@@ -4,11 +4,14 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import ChallengeItemRow from '../components/ChallengeItemRow.jsx';
+import CommentsSection from '../components/CommentsSection.jsx';
 import MembersTab from '../components/MembersTab.jsx';
 import ProgressBar from '../components/ProgressBar.jsx';
+import RatingControl from '../components/RatingControl.jsx';
 import RefreshFailedNotice from '../components/RefreshFailedNotice.jsx';
 import { completionPercent, formatDate } from '../lib/format.js';
 import { isChallengeId } from '../lib/loadState.js';
+import { formatRating } from '../lib/rating.js';
 import { usesSampleData } from '../lib/user.js';
 import { useApiLoad } from '../lib/useApiLoad.js';
 import NotFound from './NotFound.jsx';
@@ -33,6 +36,10 @@ function ChallengeView({ id }) {
   // The challenge from the last join response, remembered with the load it replaced.
   // Once a reload gives a new `data` object, base no longer matches and the override is ignored.
   const [override, setOverride] = useState(null);
+  // The rating summary from the last rate or clear response. Unlike `override` it is kept across reloads: a quiet reload that
+  // was already under way could bring back the old summary, and the viewer's latest answer from the server should not flicker back.
+  // Another person's new rating shows up on the next full page load.
+  const [ratingOverride, setRatingOverride] = useState(null);
   const backLink = <Link to="/challenges">← Challenges</Link>;
 
   if (gone !== null) {
@@ -51,6 +58,7 @@ function ChallengeView({ id }) {
   if (data === null) return <section>{backLink}<p role="status">Loading challenge…</p></section>;
 
   const c = override && override.base === data ? override.challenge : data.challenge;
+  const rating = ratingOverride ?? c.rating;
   const percent = completionPercent(c.unlockedCount, c.itemCount);
   // Group challenges show tabs to the creator and the members; everyone else (a public group's visitors) sees the plain page.
   const showTabs = c.isGroup && (c.isOwner || c.joined);
@@ -103,6 +111,7 @@ function ChallengeView({ id }) {
             <span className="pill">by {c.creatorName}</span>
             <span className="pill">Difficulty {c.difficulty} / 5</span>
             <span className="pill">{c.participantCount} joined</span>
+            <span className="pill">{formatRating(rating.average, rating.count)}</span>
             {c.tags.map((tag) => <span key={tag} className="pill">{tag}</span>)}
             {!c.isPublic && <span className="pill">Private</span>}
             {c.isGroup && <span className="pill">Group</span>}
@@ -130,6 +139,8 @@ function ChallengeView({ id }) {
             )}
             {actionError && <p className="error" role="alert">{actionError}</p>}
           </div>
+          {/* A creator cannot rate their own challenge (the server answers 403), so they do not get the control. */}
+          {!c.isOwner && <RatingControl challengeId={c.id} mine={rating.mine} onChange={setRatingOverride} />}
         </div>
 
         <div className="card-inset challenge-progress">
@@ -171,6 +182,8 @@ function ChallengeView({ id }) {
         <ol className="card-grid">
           {c.items.map((item, index) => <ChallengeItemRow key={item.achievementId} item={item} position={index + 1} />)}
         </ol>
+
+        <CommentsSection challengeId={c.id} />
       </div>
       {/* Mounted only when tabs are shown, so someone who is not a member never triggers the members request. */}
       {showTabs && (
