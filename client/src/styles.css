@@ -1074,6 +1074,8 @@ button.rating-star-on:hover:not(:disabled) {
 .board-table tr:last-child td { border-bottom: 0; }
 
 .board-person { display: inline-flex; align-items: center; gap: 10px; }
+/* Keep the short "You" label whole: without this a narrow table squeezes it onto two lines. */
+.board-person .pill { flex-shrink: 0; }
 
 /* "Your rank" row for a viewer outside the top 25: set apart by a heavier divider above it. */
 .board-you-row td { border-top: 2px solid var(--raised-2); font-weight: 600; }
