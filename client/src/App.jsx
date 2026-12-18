@@ -9,6 +9,7 @@ import ChallengeEditor from './pages/ChallengeEditor.jsx';
 import GameDetail from './pages/GameDetail.jsx';
 import Home from './pages/Home.jsx';
 import Invite from './pages/Invite.jsx';
+import Leaderboards from './pages/Leaderboards.jsx';
 import Library from './pages/Library.jsx';
 import ModDetail from './pages/ModDetail.jsx';
 import Mods from './pages/Mods.jsx';
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/challenges/new" element={<ChallengeEditor />} />
           <Route path="/challenges/:id" element={<ChallengeDetail />} />
           <Route path="/challenges/:id/edit" element={<ChallengeEditor />} />
+          <Route path="/leaderboards" element={<Leaderboards />} />
           <Route path="/mods" element={<Mods />} />
           <Route path="/mods/new" element={<NewMod />} />
           <Route path="/mods/:id" element={<ModDetail />} />

@@ -58,6 +58,7 @@ export default function Layout() {
                 <NavLink to="/library">Library</NavLink>
                 <NavLink to="/challenges" end>Challenges</NavLink>
                 <NavLink to="/challenges/mine">My challenges</NavLink>
+                <NavLink to="/leaderboards">Leaderboards</NavLink>
                 <NavLink to="/mods">Mods</NavLink>
                 <NavLink to="/console">Test console</NavLink>
               </nav>

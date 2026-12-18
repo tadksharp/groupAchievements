@@ -1051,3 +1051,23 @@ button.rating-star-on:hover:not(:disabled) {
 }
 
 .comment-row .error { margin: 8px 0 0; }
+
+/* ---- Leaderboards ---- */
+/* The two boards scroll sideways inside their card at narrow widths (.table-scroll), so the page never overflows. */
+.board-table { width: 100%; min-width: 520px; border-collapse: collapse; }
+
+.board-table th,
+.board-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--raised);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.board-table th { font-size: 13px; font-weight: 600; color: var(--muted); }
+.board-table tr:last-child td { border-bottom: 0; }
+
+.board-person { display: inline-flex; align-items: center; gap: 10px; }
+
+/* "Your rank" row for a viewer outside the top 25: set apart by a heavier divider above it. */
+.board-you-row td { border-top: 2px solid var(--raised-2); font-weight: 600; }
