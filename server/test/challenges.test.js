@@ -78,7 +78,7 @@ test('create with only a name uses the defaults', async () => {
   assert.ok(!Number.isNaN(Date.parse(createdAt)) && !Number.isNaN(Date.parse(updatedAt)));
   assert.deepEqual(rest, {
     name: 'Speedrun', quote: '', difficulty: 3, isPublic: false, isGroup: false, tags: [], items: [], creatorName: 'Ada', isOwner: true,
-    joined: false, joinedAt: null, completedAt: null, participantCount: 0, itemCount: 0, unlockedCount: 0,
+    joined: false, joinedAt: null, completedAt: null, participantCount: 0, rating: { average: null, count: 0, mine: null }, itemCount: 0, unlockedCount: 0,
   });
 });
 

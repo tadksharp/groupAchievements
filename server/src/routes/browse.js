@@ -27,6 +27,8 @@ router.get('/challenges', requireUser, async (req, res) => {
       itemCount: r.item_count,
       unlockedCount: r.unlocked_count,
       participantCount: r.participant_count,
+      ratingAverage: r.rating_average,
+      ratingCount: r.rating_count,
       joined: r.joined,
       completedAt: r.completed_at,
       updatedAt: r.updated_at,

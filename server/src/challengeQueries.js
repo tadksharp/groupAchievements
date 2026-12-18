@@ -2,6 +2,7 @@
 // which loads a challenge's items and maps the rows to the JSON the client gets (it runs ITEMS_SQL itself).
 import { query } from './db.js';
 import { ACTIVE_INVITE_SQL } from './inviteQueries.js';
+import { RATING_SUMMARY_SQL } from './feedbackQueries.js';
 
 export const MINE_SQL = `
 SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.is_group, c.updated_at,
@@ -69,6 +70,7 @@ export const INSERT_TAGS_SQL = 'INSERT INTO challenge_tags (challenge_id, tag) S
 // Database row -> response shape (snake_case to camelCase), shared by GET, POST and PATCH.
 export async function toChallenge(row, viewerId) {
   const items = await query(ITEMS_SQL, [row.id, viewerId]);
+  const rating = (await query(RATING_SUMMARY_SQL, [row.id, viewerId])).rows[0];
   // Only the creator of a group challenge sees invite info (when the link was made); everyone else gets no key at all.
   const showInvite = row.creator_id === viewerId && row.is_group;
   const invite = showInvite ? (await query(ACTIVE_INVITE_SQL, [row.id])).rows[0] : undefined;
@@ -91,6 +93,7 @@ export async function toChallenge(row, viewerId) {
     joinedAt: row.joined_at,
     completedAt: row.completed_at,
     participantCount: row.participant_count,
+    rating, // { average, count, mine }
     itemCount: items.rows.length,
     unlockedCount: items.rows.filter((i) => i.unlocked).length,
     items: items.rows.map((i) => ({
@@ -145,6 +148,9 @@ SELECT c.id, c.name, c.quote, c.difficulty, c.is_public, c.is_group, c.updated_a
           JOIN user_achievements ua ON ua.achievement_id = ci.achievement_id AND ua.user_id = $1
          WHERE ci.challenge_id = c.id) AS unlocked_count,
        (SELECT count(*)::int FROM challenge_participants p WHERE p.challenge_id = c.id) AS participant_count,
+       -- NULL when unrated; ::float8 because pg would return the NUMERIC average as a string
+       (SELECT round(avg(r.rating), 1)::float8 FROM challenge_ratings r WHERE r.challenge_id = c.id) AS rating_average,
+       (SELECT count(*)::int FROM challenge_ratings r WHERE r.challenge_id = c.id) AS rating_count,
        ARRAY(SELECT t.tag FROM challenge_tags t WHERE t.challenge_id = c.id ORDER BY t.tag) AS tags,
        ARRAY(SELECT DISTINCT g.name
                FROM challenge_items ci

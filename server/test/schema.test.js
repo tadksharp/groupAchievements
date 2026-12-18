@@ -26,11 +26,11 @@ async function makeAchievement(gameId, apiName = 'ACH_1') {
   return rows[0].id;
 }
 
-test('all 15 app tables (plus schema_migrations) exist', async () => {
+test('all 17 app tables (plus schema_migrations) exist', async () => {
   const { rows } = await q("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
   assert.deepEqual(rows.map((r) => r.table_name), [
-    'achievements', 'api_keys', 'api_rate_limits', 'challenge_invites', 'challenge_items', 'challenge_participants', 'challenge_tags',
-    'challenges', 'games', 'link_tokens', 'mods', 'schema_migrations', 'sessions',
+    'achievements', 'api_keys', 'api_rate_limits', 'challenge_comments', 'challenge_invites', 'challenge_items',
+    'challenge_participants', 'challenge_ratings', 'challenge_tags', 'challenges', 'games', 'link_tokens', 'mods', 'schema_migrations', 'sessions',
     'user_achievements', 'user_games', 'users',
   ]);
 });

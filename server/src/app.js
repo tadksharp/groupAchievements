@@ -8,6 +8,8 @@ import browseRouter from './routes/browse.js';
 import challengesRouter from './routes/challenges.js';
 import invitesRouter from './routes/invites.js';
 import membersRouter from './routes/members.js';
+import ratingsRouter from './routes/ratings.js';
+import commentsRouter from './routes/comments.js';
 import modsRouter from './routes/mods.js';
 import modKeysRouter from './routes/modKeys.js';
 import linkTokensRouter from './routes/linkTokens.js';
@@ -36,6 +38,8 @@ app.use('/api', browseRouter); // before challengesRouter: /challenges/filters m
 app.use('/api', challengesRouter);
 app.use('/api', invitesRouter); // /invites/* and /challenges/:id/invite: no existing route matches either
 app.use('/api', membersRouter); // /challenges/:id/members: no existing route matches it
+app.use('/api', ratingsRouter); // /challenges/:id/rating: no existing route matches it
+app.use('/api', commentsRouter); // /challenges/:id/comments: no existing route matches it
 app.use('/api', dashboardRouter); // /dashboard: no existing route matches it
 app.use('/api', demoRouter);
 app.use('/api', modsRouter);
