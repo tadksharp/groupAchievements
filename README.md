@@ -124,7 +124,7 @@ Read from the real environment, or from a `.env` file in the repository root whe
 
 ## Try it in five minutes
 
-On the demo account after `npm run seed` (or on the live site):
+On the demo account after `npm run seed` (or on the live site): (For a longer script that shows every feature with the demo and sample accounts, see [docs/DEMO.md](docs/DEMO.md).)
 
 1. **Home, then Library.** Click "Try the demo account". You land on Home (groups, recent activity; see [Group challenges](#group-challenges) for what it shows). Open **Library** in the header: Emberfall is complete, Tidewrack Station is part way, Lanternwood has not been started. Change the sort to "Lowest completion".
 2. **Game Detail.** Open Emberfall. Try the Show and Sort menus. "Phoenix Rising" is hidden and rare; Lanternwood has an achievement under 0.1%.
